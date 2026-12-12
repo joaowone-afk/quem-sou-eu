@@ -2,6 +2,7 @@ import {
   DURATIONS,
   LIMITS,
   type Answer,
+  type LastAnswer,
   type Character,
   type Phase,
   type PublicPlayer,
@@ -34,7 +35,6 @@ export function configureTiming(opts: { timeScale?: unknown; hostGraceMs?: unkno
   if (ts > 0) TIME_SCALE = ts;
   if (hg > 0) HOST_GRACE_MS = hg;
 }
-const ASK_DEBOUNCE_MS = 800;
 
 export const dur = (ms: number) => Math.max(1, Math.round(ms * TIME_SCALE));
 
@@ -58,13 +58,6 @@ export interface Player {
   checks: number;
 }
 
-interface Question {
-  id: string;
-  number: number;
-  askedAt: number;
-  answers: Map<string, Answer>;
-}
-
 interface Turn {
   playerId: string;
   stage: TurnStage;
@@ -72,8 +65,6 @@ interface Turn {
   startedAt: number;
   turnNumber: number;
   checks: number;
-  questionCount: number;
-  question: Question | null;
 }
 
 export interface RoomHooks {
@@ -92,6 +83,7 @@ export class Room {
   phaseEndsAt: number | null = null;
   turn: Turn | null = null;
   results: ResultRow[] | null = null;
+  lastAnswer: LastAnswer | null = null;
   matchNumber = 0;
   settings: Settings;
   emptySince: number | null = null;
@@ -109,7 +101,6 @@ export class Room {
     this.code = code;
     this.settings = {
       categories: bank.categories.map((c) => c.id),
-      answerMode: 'majority',
       allowLateJoin: false,
       showCurrentToOthers: true,
     };
@@ -203,6 +194,8 @@ export class Room {
   removePlayer(playerId: string) {
     const p = this.players.get(playerId);
     if (!p) fail('Jogador não encontrado.');
+    const wasCurrent = this.phase === 'turn' && this.turn?.playerId === playerId;
+    const idx = this.order.indexOf(playerId);
     this.players.delete(playerId);
     this.order = this.order.filter((id) => id !== playerId);
     if (this.hostId === playerId) {
@@ -218,11 +211,7 @@ export class Room {
       this.emptySince = Date.now();
       return;
     }
-    if (this.phase === 'turn' && this.turn?.playerId === playerId) {
-      this.nextTurn();
-    } else if (this.phase === 'turn' && this.turn?.question) {
-      this.turn.question.answers.delete(playerId);
-    }
+    if (wasCurrent) this.nextTurn(idx - 1); // o próximo ocupa a posição de quem saiu
     this.touch();
   }
 
@@ -280,7 +269,6 @@ export class Room {
       if (cats.length === 0) fail('Selecione pelo menos uma categoria.');
       s.categories = cats;
     }
-    if (patch.answerMode === 'majority' || patch.answerMode === 'individual') s.answerMode = patch.answerMode;
     if (typeof patch.allowLateJoin === 'boolean') s.allowLateJoin = patch.allowLateJoin;
     if (typeof patch.showCurrentToOthers === 'boolean') s.showCurrentToOthers = patch.showCurrentToOthers;
     this.settings = s;
@@ -310,6 +298,7 @@ export class Room {
     this.matchNumber++;
     this.turnCounter = 0;
     this.results = null;
+    this.lastAnswer = null;
     this.turn = null;
     this.phase = 'prepare';
     this.phaseEndsAt = Date.now() + dur(DURATIONS.prepare);
@@ -318,7 +307,7 @@ export class Room {
       this.phaseEndsAt = Date.now() + dur(DURATIONS.showcase);
       this.schedule(dur(DURATIONS.showcase), () => {
         this.phaseEndsAt = null;
-        this.nextTurn();
+        this.nextTurn(-1);
         this.touch();
       });
       this.touch();
@@ -333,6 +322,7 @@ export class Room {
     this.phase = 'lobby';
     this.turn = null;
     this.results = null;
+    this.lastAnswer = null;
     for (const p of this.players.values()) {
       Object.assign(p, { character: null, finished: false, finishPosition: null, turnMs: null, questions: 0, checks: 0 });
     }
@@ -377,27 +367,18 @@ export class Room {
     const t = this.requireTurn(playerId, 'play');
     t.checks++;
     this.players.get(playerId)!.checks++;
-    t.question = null;
     this.runRevealSequence(t);
   }
 
-  ask(playerId: string) {
+  /** O próprio jogador da vez marca a resposta que recebeu (SIM/NÃO) e a vez passa adiante. */
+  answer(playerId: string, answer: Answer) {
     const t = this.requireTurn(playerId, 'play');
-    if (t.question && Date.now() - t.question.askedAt < ASK_DEBOUNCE_MS) fail('Aguarde um instante.');
-    t.questionCount++;
-    this.players.get(playerId)!.questions++;
-    t.question = { id: randomUUID(), number: t.questionCount, askedAt: Date.now(), answers: new Map() };
-    this.touch();
-  }
-
-  answer(playerId: string, questionId: string, answer: Answer) {
-    if (this.phase !== 'turn' || !this.turn) fail('Não há turno em andamento.');
-    const t = this.turn!;
-    if (t.playerId === playerId) fail('Você não pode responder a sua própria pergunta.');
-    if (!this.players.has(playerId)) fail('Jogador não encontrado.');
-    if (!t.question || t.question.id !== questionId) fail('Esta pergunta já foi encerrada.');
     if (answer !== 'yes' && answer !== 'no') fail('Resposta inválida.');
-    t.question.answers.set(playerId, answer);
+    const p = this.players.get(playerId)!;
+    p.questions++;
+    p.turnMs = (p.turnMs ?? 0) + (Date.now() - t.startedAt);
+    this.lastAnswer = { playerId, name: p.name, answer, at: Date.now() };
+    this.nextTurn(this.order.indexOf(playerId));
     this.touch();
   }
 
@@ -406,14 +387,24 @@ export class Room {
     const p = this.players.get(playerId)!;
     p.finished = true;
     p.finishPosition = [...this.players.values()].filter((x) => x.finished).length;
-    p.turnMs = Date.now() - t.startedAt;
-    this.nextTurn();
+    p.turnMs = (p.turnMs ?? 0) + (Date.now() - t.startedAt);
+    this.lastAnswer = null;
+    this.nextTurn(this.order.indexOf(playerId));
     this.touch();
   }
 
-  private nextTurn() {
+  /** Próximo jogador que ainda não acertou, em rodízio pela ordem do HOST, depois da posição `afterIndex`. */
+  private nextTurn(afterIndex: number) {
     this.clearTimer();
-    const nextId = this.order.find((id) => !this.players.get(id)!.finished);
+    const n = this.order.length;
+    let nextId: string | undefined;
+    for (let i = 1; i <= n; i++) {
+      const id = this.order[(((afterIndex + i) % n) + n) % n];
+      if (!this.players.get(id)!.finished) {
+        nextId = id;
+        break;
+      }
+    }
     if (!nextId) {
       this.finish();
       return;
@@ -427,8 +418,6 @@ export class Room {
       startedAt: Date.now(),
       turnNumber: this.turnCounter,
       checks: 0,
-      questionCount: 0,
-      question: null,
     };
   }
 
@@ -454,7 +443,7 @@ export class Room {
 
   // ---------------------------------------------------------------- visão
 
-  /** Monta o estado que UM jogador específico pode ver. Personagens nunca vazam para o próprio dono. */
+  /** Monta o estado que UM jogador específico pode ver (cada celular recebe só o que pode mostrar). */
   viewFor(viewerId: string): RoomView {
     const t = this.turn;
     const visible: Record<string, Character> = {};
@@ -464,7 +453,6 @@ export class Room {
     for (const p of this.players.values()) {
       if (!p.character || p.id === viewerId) continue;
       const show =
-        this.phase === 'showcase' ||
         this.phase === 'finished' ||
         (this.phase === 'turn' && p.finished) ||
         (this.phase === 'turn' && this.settings.showCurrentToOthers && t?.playerId === p.id);
@@ -472,14 +460,11 @@ export class Room {
     }
 
     if (viewer?.character) {
-      if (this.phase === 'finished') own = viewer.character;
+      // Apresentação: cada celular mostra o PRÓPRIO personagem (está na testa, para os outros lerem)
+      if (this.phase === 'showcase' || this.phase === 'finished') own = viewer.character;
       else if (this.phase === 'turn' && viewer.finished) own = viewer.character;
       else if (this.phase === 'turn' && t?.playerId === viewerId && t.stage === 'reveal') own = viewer.character;
     }
-
-    const connectedOthers = t
-      ? [...this.players.values()].filter((p) => p.connected && p.id !== t.playerId).length
-      : 0;
 
     return {
       code: this.code,
@@ -500,25 +485,13 @@ export class Room {
             startedAt: t.startedAt,
             turnNumber: t.turnNumber,
             checks: t.checks,
-            question: t.question
-              ? {
-                  id: t.question.id,
-                  number: t.question.number,
-                  askedAt: t.question.askedAt,
-                  expected: connectedOthers,
-                  answers: [...t.question.answers].map(([playerId, answer]) => ({
-                    playerId,
-                    answer,
-                    name: this.players.get(playerId)?.name ?? '?',
-                  })),
-                }
-              : null,
           }
         : null,
       visible,
       own,
       results: this.results,
       matchNumber: this.matchNumber,
+      lastAnswer: this.lastAnswer,
     };
   }
 
@@ -531,6 +504,7 @@ export class Room {
       finished: p.finished,
       finishPosition: p.finishPosition,
       turnMs: p.turnMs,
+      questions: p.questions,
     };
   }
 

@@ -229,14 +229,9 @@ export class RoomHost {
         room.check(pid);
         return null;
       }
-      case 'turn:ask': {
-        const { room, pid } = this.me(conn);
-        room.ask(pid);
-        return null;
-      }
       case 'turn:answer': {
         const { room, pid } = this.me(conn);
-        room.answer(pid, str('questionId'), p?.answer as never);
+        room.answer(pid, p?.answer as never);
         return null;
       }
       case 'turn:guessed': {

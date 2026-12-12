@@ -47,7 +47,7 @@ export function Finished() {
         <div className="grid grid-cols-[auto_1fr_auto] gap-x-3 px-2 text-xs font-bold text-white/50">
           <span>POS.</span>
           <span>JOGADOR • PERSONAGEM</span>
-          <span className="text-right">TEMPO</span>
+          <span className="text-right">TEMPO TOTAL</span>
         </div>
         <ol className="space-y-2" data-testid="ranking">
           {results.map((r, i) => (
@@ -61,7 +61,7 @@ export function Finished() {
                 <span className="block truncate font-display text-2xl leading-tight">{r.name}</span>
                 <span className="block truncate text-sm font-bold opacity-80">era {r.character.name}</span>
                 <span className="block text-xs opacity-60">
-                  {r.position}º a terminar • {r.questions} perguntas • conferiu {r.checks}x
+                  {r.position}º a acertar • {r.questions} {r.questions === 1 ? 'pergunta' : 'perguntas'} • conferiu {r.checks}x
                 </span>
               </span>
               <span className="text-right font-display text-xl tabular-nums">{formatMs(r.turnMs)}</span>

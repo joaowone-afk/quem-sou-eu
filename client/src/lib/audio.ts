@@ -87,6 +87,13 @@ export const sfx = {
     tone(988, 0.09, 0.16, 'sine', 0.3);
   },
   answer: () => tone(1200, 0, 0.06, 'sine', 0.2),
+  /** sininho: acabou a contagem, pode tirar o celular da testa */
+  bell: () => {
+    [1568, 2093].forEach((f, i) => {
+      tone(f, i * 0.16, 1.1, 'sine', 0.35);
+      tone(f * 2.76, i * 0.16, 0.5, 'sine', 0.06); // harmônico metálico
+    });
+  },
   /** fim de jogo */
   victory: () => {
     const notes = [523, 659, 784, 1046, 784, 1046, 1318];

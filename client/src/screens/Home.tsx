@@ -113,9 +113,9 @@ export function Home() {
           <summary className="cursor-pointer font-bold">Como jogar?</summary>
           <ol className="mt-2 list-decimal space-y-1 pl-5">
             <li>Uma pessoa cria a sala e compartilha o link ou QR Code.</li>
-            <li>Cada um recebe um personagem secreto — todos veem os dos outros por 10 segundos.</li>
-            <li>Na sua vez, coloque o celular na testa e faça perguntas de SIM ou NÃO.</li>
-            <li>Use CONFERIR para mostrar seu personagem aos amigos e ACERTEI! quando descobrir.</li>
+            <li>Cada um recebe um personagem secreto. Todos colocam o celular na testa por 10 segundos e leem o personagem dos outros. 🔔 Ao ouvir o sininho, pode olhar o celular.</li>
+            <li>Na sua vez, faça UMA pergunta de SIM ou NÃO em voz alta, os amigos respondem e você marca a resposta. A vez passa para o próximo.</li>
+            <li>Use CONFERIR para mostrar seu personagem na testa de novo, e ACERTEI! quando descobrir quem é.</li>
           </ol>
         </details>
       </div>

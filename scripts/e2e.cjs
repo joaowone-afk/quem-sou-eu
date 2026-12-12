@@ -148,32 +148,34 @@ async function main() {
     await shot(caio, '03-prepare');
 
     // ---------------------------------------------------------------- apresentação 10 s
-    log('Apresentação geral');
-    await Promise.all(all.map((p) => p.page.getByText('OLHE PARA OS OUTROS JOGADORES!').waitFor({ timeout: 6000 })));
+    log('Apresentação geral (cada celular mostra o próprio personagem, na testa)');
+    await Promise.all(all.map((p) => p.page.getByTestId('showcase-name').waitFor({ timeout: 6000 })));
     const b1 = await Promise.all(all.map(beeps));
     check(b1.every((b, i) => b - b0[i] >= Math.ceil(5 * SCALE)), `bips da contagem de 5 s em todos (${b1.map((b, i) => b - b0[i]).join(', ')})`);
     const seen = {};
+    const NAMES = { host: 'Ana', bia: 'Bia Souza', caio: 'Caio' };
+    for (const p of all) seen[NAMES[p.label]] = (await p.page.getByTestId('showcase-name').innerText()).trim();
+    check(new Set(Object.values(seen).map((x) => x.toUpperCase())).size === 3, `cada celular mostra o próprio personagem, todos diferentes: ${JSON.stringify(seen)}`);
     for (const p of all) {
-      const cards = await p.page.getByTestId('showcase-card').allInnerTexts();
-      const self = await p.page.getByTestId('showcase-self').innerText();
-      check(cards.length === 2 && self.includes('???'), `${p.label} vê 2 personagens e "???" no próprio card`);
-      for (const c of cards) {
-        const [who, ch] = c.split('\n').map((s) => s.trim());
-        if (seen[who] && seen[who] !== ch) check(false, `inconsistência no personagem de ${who}`);
-        seen[who] = ch;
-      }
+      const html = (await p.page.content()).toUpperCase();
+      const others = Object.entries(seen).filter(([n]) => n !== NAMES[p.label]).map(([, c]) => c.toUpperCase());
+      check(others.every((c) => !html.includes(c)), `${p.label}: a tela não contém o personagem dos outros`);
     }
-    check(Object.keys(seen).length === 3 && new Set(Object.values(seen)).size === 3, `personagens únicos: ${JSON.stringify(seen)}`);
     await shot(host, '04-showcase');
     await shot(caio, '04-showcase');
 
-    // ---------------------------------------------------------------- 1º turno (Caio)
-    log('Turno do Caio: REVELAR');
-    await caio.page.getByText('É A SUA VEZ!').waitFor({ timeout: 8000 });
+    log('Fim da apresentação: sininho');
+    await Promise.all(all.map((p) => p.page.getByTestId('look-up').waitFor({ timeout: 8000 })));
+    check(true, 'aviso "PODE OLHAR O CELULAR!" em todos os celulares');
     const b2 = await Promise.all(all.map(beeps));
-    check(b2.every((b, i) => b - b1[i] >= Math.ceil(10 * SCALE)), `bips da contagem de 10 s (escala ${SCALE}) (${b2.map((b, i) => b - b1[i]).join(', ')})`);
-    check(await host.page.getByTestId('current-character').innerText() === seen['Caio'], 'outros veem o personagem da vez');
-    check(!(await caio.page.content()).includes(seen['Caio']), 'HTML do Caio NÃO contém o próprio personagem');
+    check(b2.every((b, i) => b - b1[i] >= Math.ceil(10 * SCALE) - 1 + 4), `bips da contagem de 10 s + sininho (${b2.map((b, i) => b - b1[i]).join(', ')})`);
+    await shot(bia, '04b-sininho');
+
+    // ---------------------------------------------------------------- vez do Caio
+    log('Vez do Caio: REVELAR, CONFERIR e resposta SIM');
+    await caio.page.getByText('É A SUA VEZ!').waitFor({ timeout: 8000 });
+    check((await host.page.getByTestId('current-character').innerText()).toUpperCase() === seen['Caio'].toUpperCase(), 'outros veem o personagem da vez');
+    check(!(await caio.page.content()).toUpperCase().includes(seen['Caio'].toUpperCase()), 'HTML do Caio NÃO contém o próprio personagem fora da revelação');
     await shot(caio, '05-your-turn');
     await caio.page.getByRole('button', { name: /REVELAR/ }).click();
     await caio.page.getByText('COLOQUE O CELULAR NA TESTA!').waitFor();
@@ -183,66 +185,68 @@ async function main() {
     check((await host.page.getByTestId('reveal-name').count()) === 0, 'revelação não aparece nos outros celulares');
     check(await host.page.getByText(/OLHE A TESTA DE CAIO/).isVisible(), 'outros são avisados para olhar a testa');
     await shot(caio, '06-reveal');
-    await caio.page.getByRole('button', { name: /QUAL A RESPOSTA/ }).waitFor({ timeout: 6000 });
-    check(!(await caio.page.content()).includes(seen['Caio']), 'personagem escondido de novo após 5 s');
+    await caio.page.getByTestId('answer-buttons').waitFor({ timeout: 6000 });
+    check(await caio.page.getByTestId('look-up').count() === 1, 'sininho também ao fim da revelação');
+    check(!(await caio.page.content()).toUpperCase().includes(seen['Caio'].toUpperCase()), 'personagem escondido de novo após 5 s');
+    check(await caio.page.getByRole('button', { name: /SIM$/ }).isVisible() && await caio.page.getByRole('button', { name: /NÃO$/ }).isVisible(), 'botões SIM e NÃO já na tela do jogador da vez');
+    check(await bia.page.getByText(/respondam em voz alta/).isVisible(), 'os outros só respondem em voz alta (sem botões)');
+    check(await bia.page.getByRole('button', { name: /SIM$/ }).count() === 0, 'os outros não têm botão SIM/NÃO');
+    await shot(caio, '07-turn');
+    await shot(bia, '07-others');
 
-    log('Pergunta e respostas');
-    await caio.page.getByRole('button', { name: /QUAL A RESPOSTA/ }).click();
-    await host.page.getByText('QUAL A RESPOSTA?').waitFor();
-    await host.page.getByRole('button', { name: /SIM/ }).click();
-    await bia.page.getByRole('button', { name: /NÃO/ }).click();
-    await bia.page.getByRole('button', { name: /SIM/ }).click();
-    await caio.page.getByText('2 de 2 responderam').waitFor();
-    check(await caio.page.getByText('A MAIORIA DISSE SIM').isVisible(), 'resposta predominante exibida ao jogador da vez');
-    await shot(caio, '07-answers');
-    await shot(bia, '07-answer');
-
-    log('CONFERIR');
     await caio.page.getByRole('button', { name: /CONFERIR/ }).click();
     await caio.page.getByTestId('reveal-name').waitFor({ timeout: 6000 });
-    await caio.page.getByRole('button', { name: /ACERTEI/ }).waitFor({ timeout: 6000 });
-    check(true, 'CONFERIR: contagem → revelação → volta ao turno');
-
-    log('ACERTEI');
-    await caio.page.getByRole('button', { name: /ACERTEI/ }).click();
-    await caio.page.getByText('VOCÊ DESCOBRIU QUEM É?').waitFor();
-    await caio.page.getByRole('button', { name: 'VOLTAR AO JOGO' }).click();
-    check(await caio.page.getByRole('button', { name: /CONFERIR/ }).isVisible(), 'VOLTAR AO JOGO mantém o turno');
-    await caio.page.getByRole('button', { name: /ACERTEI/ }).click();
-    await caio.page.getByRole('button', { name: /SIM, ACERTEI/ }).click();
+    await caio.page.getByTestId('answer-buttons').waitFor({ timeout: 6000 });
+    check(true, 'CONFERIR: contagem → revelação → volta à pergunta');
+    await caio.page.getByRole('button', { name: /SIM$/ }).click();
     await host.page.getByText('É A SUA VEZ!').waitFor({ timeout: 4000 });
-    check(true, 'turno passou automaticamente para Ana (2ª da ordem)');
-    check(await bia.page.getByText('CAIO ACERTOU!').isVisible(), 'comemoração de acerto nos outros celulares');
-    await shot(bia, '08-celebration');
+    check(true, 'depois do SIM a vez passou para Ana (próxima da ordem)');
+    check((await bia.page.getByTestId('last-answer').innerText()).includes('Caio recebeu: 👍 SIM'), 'todos veem a resposta anterior (Caio: SIM)');
+
+    log('Vez da Ana: resposta NÃO');
+    await host.page.getByRole('button', { name: /REVELAR/ }).click();
+    await host.page.getByTestId('answer-buttons').waitFor({ timeout: 8000 });
+    await host.page.getByRole('button', { name: /NÃO$/ }).click();
+    await bia.page.getByText('É A SUA VEZ!').waitFor({ timeout: 4000 });
+    check(true, 'depois do NÃO a vez passou para Bia');
 
     // ---------------------------------------------------------------- reconexão
     log('Reconexão');
-    await bia.context.setOffline(true);
-    await bia.page.getByText(/reconectando/i).waitFor({ timeout: 50000 });
+    await caio.context.setOffline(true);
+    await caio.page.getByText(/reconectando/i).waitFor({ timeout: 50000 });
     check(true, 'queda de internet detectada (banner de reconexão)');
     await sleep(1500);
-    await bia.context.setOffline(false);
-    await bia.page.getByText(/reconectando/i).waitFor({ state: 'detached', timeout: 15000 });
-    check(await bia.page.getByText('VEZ DE').isVisible(), 'estado da partida recuperado após reconexão');
-    await host.page.reload();
-    await host.page.getByText('É A SUA VEZ!').waitFor({ timeout: 8000 });
-    check(true, 'recarregar a página retoma a sessão no turno correto');
+    await caio.context.setOffline(false);
+    await caio.page.getByText(/reconectando/i).waitFor({ state: 'detached', timeout: 15000 });
+    check(await caio.page.getByText('VEZ DE').isVisible(), 'estado da partida recuperado após reconexão');
+    await bia.page.reload();
+    await bia.page.getByText('É A SUA VEZ!').waitFor({ timeout: 8000 });
+    check(true, 'recarregar a página retoma a sessão na vez correta');
 
-    // ---------------------------------------------------------------- turnos restantes
-    for (const [p, name] of [[host, 'Ana'], [bia, 'Bia Souza']]) {
-      log(`Turno de ${name}`);
+    log('Vez da Bia: ACERTEI');
+    check(await caio.page.getByRole('button', { name: /REVELAR/ }).count() === 0, 'quem não é da vez não pode revelar');
+    await host.page.getByRole('button', { name: 'Menu do HOST' }).click();
+    check(await host.page.getByRole('button', { name: 'Remover' }).count() === 2, 'menu do HOST em jogo lista jogadores para remover/transferir');
+    await host.page.getByRole('button', { name: 'Fechar' }).click();
+    check(await bia.page.getByRole('button', { name: 'Menu do HOST' }).count() === 0, 'não-HOST não tem o menu do HOST');
+    await bia.page.getByRole('button', { name: /REVELAR/ }).click();
+    await bia.page.getByTestId('answer-buttons').waitFor({ timeout: 8000 });
+    await bia.page.getByRole('button', { name: /ACERTEI/ }).click();
+    await bia.page.getByText('VOCÊ DESCOBRIU QUEM É?').waitFor();
+    await bia.page.getByRole('button', { name: 'VOLTAR AO JOGO' }).click();
+    check(await bia.page.getByRole('button', { name: /CONFERIR/ }).isVisible(), 'VOLTAR AO JOGO mantém a vez');
+    await bia.page.getByRole('button', { name: /ACERTEI/ }).click();
+    await bia.page.getByRole('button', { name: /SIM, ACERTEI/ }).click();
+    await caio.page.getByText('É A SUA VEZ!').waitFor({ timeout: 4000 });
+    check(true, 'rodízio: depois da Bia (última) volta para o Caio');
+    check(await host.page.getByText('BIA SOUZA ACERTOU!').isVisible(), 'comemoração de acerto nos outros celulares');
+    await shot(host, '08-celebration');
+
+    for (const [p, name] of [[caio, 'Caio'], [host, 'Ana']]) {
+      log(`Vez de ${name}: ACERTEI`);
       await p.page.getByText('É A SUA VEZ!').waitFor({ timeout: 6000 });
-      const others = all.filter((x) => x !== p);
-      check(await others[0].page.getByRole('button', { name: /REVELAR/ }).count() === 0, 'quem não é da vez não pode revelar');
-      if (p === bia) {
-        await host.page.getByRole('button', { name: 'Menu do HOST' }).click();
-        check(await host.page.getByRole('button', { name: 'Remover' }).count() === 2, 'menu do HOST em jogo lista jogadores para remover/transferir');
-        await shot(host, '08b-host-menu');
-        await host.page.getByRole('button', { name: 'Fechar' }).click();
-        check(await bia.page.getByRole('button', { name: 'Menu do HOST' }).count() === 0, 'não-HOST não tem o menu do HOST');
-      }
       await p.page.getByRole('button', { name: /REVELAR/ }).click();
-      await p.page.getByRole('button', { name: /ACERTEI/ }).waitFor({ timeout: 8000 });
+      await p.page.getByTestId('answer-buttons').waitFor({ timeout: 8000 });
       await p.page.getByRole('button', { name: /ACERTEI/ }).click();
       await p.page.getByRole('button', { name: /SIM, ACERTEI/ }).click();
     }
@@ -252,8 +256,8 @@ async function main() {
     await Promise.all(all.map((p) => p.page.getByText('FIM DE JOGO!').waitFor({ timeout: 6000 })));
     const ranking = await host.page.getByTestId('ranking').locator('li').allInnerTexts();
     const order = ranking.map((r) => r.split('\n')[1]);
-    check(order.join('|') === 'Caio|Ana|Bia Souza', `ranking pela ordem de conclusão: ${order.join(', ')}`);
-    check(ranking[0].includes(seen['Caio']), 'ranking mostra o personagem recebido');
+    check(order.join('|') === 'Bia Souza|Caio|Ana', `ranking pela ordem de acerto: ${order.join(', ')}`);
+    check(ranking[0].toUpperCase().includes(seen['Bia Souza'].toUpperCase()), 'ranking mostra o personagem recebido');
     await sleep(800);
     const b3 = await beeps(host);
     check(b3 > b2[0] + 10, 'sons de acerto/transição/vitória tocados');

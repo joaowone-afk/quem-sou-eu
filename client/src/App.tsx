@@ -71,6 +71,7 @@ function GameEffects() {
   const { state } = useGame();
   const prev = useRef<RoomView | null>(null);
   const [party, setParty] = useState<Celebration | null>(null);
+  const [lookUp, setLookUp] = useState(0);
 
   useEffect(() => {
     void keepScreenOn(!!state && state.phase !== 'lobby');
@@ -92,9 +93,28 @@ function GameEffects() {
     }
     if (state.phase === 'finished' && p.phase !== 'finished') setTimeout(() => sfx.victory(), 600);
     else if (state.turn && p.turn && state.turn.playerId !== p.turn.playerId) setTimeout(() => sfx.transition(), 700);
-    else if (state.phase === 'turn' && p.phase === 'showcase') sfx.go();
+    else if (state.phase === 'turn' && p.phase === 'showcase') {
+      // fim da apresentação: sininho — todos podem tirar o celular da testa
+      sfx.bell();
+      setLookUp(Date.now());
+    } else if (
+      state.turn?.playerId === state.youId &&
+      p.turn?.playerId === state.youId &&
+      p.turn.stage === 'reveal' &&
+      state.turn.stage === 'play'
+    ) {
+      // fim da revelação do meu turno: sininho
+      sfx.bell();
+      setLookUp(Date.now());
+    }
     else if (state.phase === 'showcase' && p.phase === 'prepare') sfx.go();
   }, [state]);
+
+  useEffect(() => {
+    if (!lookUp) return;
+    const t = setTimeout(() => setLookUp(0), 2200);
+    return () => clearTimeout(t);
+  }, [lookUp]);
 
   useEffect(() => {
     if (!party) return;
@@ -102,7 +122,16 @@ function GameEffects() {
     return () => clearTimeout(t);
   }, [party]);
 
-  if (!party) return null;
+  if (!party) {
+    if (!lookUp) return null;
+    return (
+      <div data-testid="look-up" className="pointer-events-none fixed inset-x-0 top-1/3 z-[85] flex justify-center px-6">
+        <div key={lookUp} className="anim-pop rounded-3xl bg-yellow px-6 py-4 text-center font-display text-3xl text-ink shadow-2xl">
+          🔔 PODE OLHAR O CELULAR!
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="fixed inset-0 z-[80] grid place-items-center bg-ink/90 p-6" onClick={() => setParty(null)}>
       <Confetti count={50} />

@@ -10,12 +10,11 @@ export type Phase = 'lobby' | 'prepare' | 'showcase' | 'turn' | 'finished';
  * - intro:     "É A SUA VEZ!" — aguardando o jogador apertar REVELAR
  * - countdown: "COLOQUE O CELULAR NA TESTA!" — 5 s
  * - reveal:    personagem visível SOMENTE para o próprio jogador — 5 s
- * - play:      perguntas e respostas (SIM / NÃO / CONFERIR / ACERTEI)
+ * - play:      o jogador pergunta em voz alta e marca a resposta (SIM / NÃO), CONFERIR ou ACERTEI
  */
 export type TurnStage = 'intro' | 'countdown' | 'reveal' | 'play';
 
 export type Answer = 'yes' | 'no';
-export type AnswerMode = 'majority' | 'individual';
 
 export interface Character {
   name: string;
@@ -31,7 +30,6 @@ export interface CategoryInfo {
 
 export interface Settings {
   categories: string[]; // ids das categorias selecionadas
-  answerMode: AnswerMode;
   allowLateJoin: boolean;
   showCurrentToOthers: boolean;
 }
@@ -43,15 +41,17 @@ export interface PublicPlayer {
   isHost: boolean;
   finished: boolean;
   finishPosition: number | null;
+  /** tempo total somado de todas as vezes do jogador */
   turnMs: number | null;
+  /** quantas perguntas já respondeu (SIM/NÃO) */
+  questions: number;
 }
 
-export interface QuestionView {
-  id: string;
-  number: number;
-  askedAt: number;
-  answers: { playerId: string; name: string; answer: Answer }[];
-  expected: number; // quantos jogadores conectados podem responder
+export interface LastAnswer {
+  playerId: string;
+  name: string;
+  answer: Answer;
+  at: number;
 }
 
 export interface TurnView {
@@ -60,8 +60,7 @@ export interface TurnView {
   stageEndsAt: number | null; // epoch ms do servidor
   startedAt: number;
   turnNumber: number;
-  checks: number; // quantas vezes usou CONFERIR
-  question: QuestionView | null;
+  checks: number; // quantas vezes usou CONFERIR nesta vez
 }
 
 export interface ResultRow {
@@ -89,10 +88,12 @@ export interface RoomView {
   turn: TurnView | null;
   /** personagens de OUTROS jogadores que você está autorizado a ver agora */
   visible: Record<string, Character>;
-  /** seu próprio personagem — só existe durante a revelação autorizada ou após acertar */
+  /** seu próprio personagem — só na apresentação (celular na testa), na revelação do seu turno ou após acertar */
   own: Character | null;
   results: ResultRow[] | null;
   matchNumber: number;
+  /** resposta registrada na vez anterior (para mostrar a todos) */
+  lastAnswer: LastAnswer | null;
 }
 
 export interface Ack<T = unknown> {
@@ -124,8 +125,7 @@ export interface ClientEvents {
   'host:transfer': { playerId: string };
   'turn:reveal': undefined;
   'turn:check': undefined;
-  'turn:ask': undefined;
-  'turn:answer': { questionId: string; answer: Answer };
+  'turn:answer': { answer: Answer };
   'turn:guessed': undefined;
 }
 export type ClientEvent = keyof ClientEvents;

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { BigNumber, Stage, fitSize } from '../components/Stage';
+import { BigNumber, Stage } from '../components/Stage';
 import { Button, Card, formatMs } from '../components/ui';
 import { TopBar } from '../components/TopBar';
 import { sfx, unlockAudio } from '../lib/audio';
@@ -7,7 +7,8 @@ import { useGame, useRoom } from '../lib/game';
 import { useCountdown } from '../lib/useCountdown';
 import { serverNow } from '../lib/clock';
 import { vibrate } from '../lib/device';
-import type { QuestionView } from '../../../shared/protocol';
+import { ForeheadCard } from './Intro';
+import type { LastAnswer } from '../../../shared/protocol';
 
 export function Turn() {
   const { isMyTurn } = useRoom();
@@ -26,11 +27,12 @@ function MyTurn() {
 }
 
 function MyIntro() {
-  const { me } = useRoom();
+  const { me, state } = useRoom();
   const { act, busy } = useGame();
   useEffect(() => vibrate([120, 60, 120]), []);
   return (
     <Stage tone="yellow">
+      <LastAnswerPill last={state.lastAnswer} youId={state.youId} className="absolute top-[3vmin]" />
       <div className="font-display text-[6vmin] leading-none anim-rise">{me.name},</div>
       <div className="font-display text-[17vmin] leading-none text-pink text-stroke anim-pop">É A SUA VEZ!</div>
       <div className="my-[3vmin] font-display text-[6vmin]">📱 COLOQUE O CELULAR NA TESTA!</div>
@@ -66,49 +68,40 @@ function ForeheadCountdown() {
 function Reveal() {
   const { state } = useRoom();
   const secs = useCountdown(state.turn!.stageEndsAt, () => sfx.revealTick());
-  const ch = state.own;
-  return (
-    <Stage tone="light">
-      <div className="absolute right-[3vmin] top-[3vmin] grid h-[16vmin] w-[16vmin] place-items-center rounded-full bg-black font-display text-[10vmin] leading-none text-white">
-        <span key={secs} className="anim-pop">{secs}</span>
-      </div>
-      <div className="absolute left-[3vmin] top-[3vmin] text-[3.5vmin] font-black uppercase tracking-widest text-black/50">
-        {state.categories.find((c) => c.id === ch?.category)?.name}
-      </div>
-      <div data-testid="reveal-name" className="px-[4vmin] text-center font-display uppercase leading-[0.95] text-black" style={{ fontSize: ch ? fitSize(ch.name, 26) : '10vmin' }}>
-        {ch?.name ?? '…'}
-      </div>
-    </Stage>
-  );
+  return <ForeheadCard character={state.own} secs={secs} categories={state.categories} testId="reveal-name" />;
 }
 
+/** O jogador pergunta em voz alta, os amigos respondem, e ele marca a resposta → vez do próximo. */
 function MyPlay() {
   const { state, me } = useRoom();
   const { act, busy } = useGame();
   const [confirming, setConfirming] = useState(false);
   const t = state.turn!;
-  const q = t.question;
-
-  useEffect(() => {
-    if (q) sfx.answer();
-  }, [q?.answers.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  const sending = busy['turn:answer'];
 
   return (
     <div className="safe-pad mx-auto flex min-h-full max-w-2xl flex-col gap-3 landscape:max-w-4xl">
       <TopBar />
-      <div className="anim-pop rounded-3xl bg-gradient-to-r from-pink to-violet p-[3px] anim-pulse">
+      <div className="anim-pop rounded-3xl bg-gradient-to-r from-pink to-violet p-[3px]">
         <div className="rounded-[22px] bg-ink/80 px-4 py-2 text-center [@media(min-height:700px)]:py-3">
           <div className="font-display text-lg text-yellow">⭐ É A SUA VEZ ⭐</div>
           <div className="font-display text-3xl leading-tight [@media(min-height:700px)]:text-4xl">{me.name}</div>
-          <div className="text-sm font-bold text-white/70">FAÇA UMA PERGUNTA! <TurnClock startedAt={t.startedAt} /></div>
+          <div className="text-sm font-bold text-white/70">
+            FAÇA UMA PERGUNTA EM VOZ ALTA! <TurnClock startedAt={t.startedAt} />
+          </div>
         </div>
       </div>
 
-      <Button size="lg" variant="violet" className="w-full !py-4 [@media(min-height:700px)]:!py-5" loading={busy['turn:ask']} onClick={() => act('turn:ask').then((r) => r.ok && sfx.question())}>
-        🙋 QUAL A RESPOSTA PRA MINHA PERGUNTA?
-      </Button>
-
-      <AnswersBoard q={q} mode={state.settings.answerMode} />
+      <div className="text-center font-display text-2xl">QUAL FOI A RESPOSTA?</div>
+      <div className="grid grid-cols-2 gap-3" data-testid="answer-buttons">
+        <Button size="xl" variant="lime" className="!py-10 !text-4xl" loading={sending} onClick={() => act('turn:answer', { answer: 'yes' })}>
+          👍 SIM
+        </Button>
+        <Button size="xl" variant="coral" className="!py-10 !text-4xl" loading={sending} onClick={() => act('turn:answer', { answer: 'no' })}>
+          👎 NÃO
+        </Button>
+      </div>
+      <p className="text-center text-sm font-bold text-white/60">Depois da resposta, a vez passa para o próximo jogador.</p>
 
       <div className="sticky bottom-0 z-20 -mx-4 mt-auto grid grid-cols-2 gap-3 bg-gradient-to-t from-ink via-ink/95 to-transparent px-4 pt-4 pb-[max(env(safe-area-inset-bottom),0.75rem)]">
         <Button size="lg" variant="cyan" loading={busy['turn:check']} onClick={() => { unlockAudio(); void act('turn:check'); }}>
@@ -157,53 +150,14 @@ function TurnClock({ startedAt }: { startedAt: number }) {
   return <span className="ml-1 tabular-nums text-white/50">⏱ {formatMs(serverNow() - startedAt)}</span>;
 }
 
-/** Painel SIM / NÃO na tela do jogador da vez. */
-function AnswersBoard({ q, mode }: { q: QuestionView | null; mode: 'majority' | 'individual' }) {
-  if (!q) {
-    return (
-      <Card className="grid place-items-center py-6 text-center text-white/60">
-        <div className="text-3xl">❓</div>
-        <p className="font-bold">Faça sua pergunta em voz alta e toque no botão acima para os outros responderem.</p>
-      </Card>
-    );
-  }
-  const yes = q.answers.filter((a) => a.answer === 'yes').length;
-  const no = q.answers.length - yes;
-  const leader = yes === no ? null : yes > no ? 'yes' : 'no';
+/** Mostra a resposta registrada na vez anterior. */
+function LastAnswerPill({ last, youId, className = '' }: { last: LastAnswer | null; youId: string; className?: string }) {
+  if (!last) return null;
+  const yes = last.answer === 'yes';
   return (
-    <Card className="space-y-3" key={q.id}>
-      <div className="flex items-center justify-between text-sm font-bold text-white/70">
-        <span>Pergunta #{q.number}</span>
-        <span data-testid="answer-count">
-          {q.answers.length} de {q.expected} responderam
-        </span>
-      </div>
-      <div className="grid grid-cols-2 gap-3" data-testid="answers-board">
-        <div className={`rounded-3xl p-3 text-center transition-all ${leader === 'yes' ? 'scale-105 bg-lime text-ink shadow-[0_0_30px_#3ddc84]' : 'bg-lime/20 text-lime'}`}>
-          <div className="font-display text-4xl sm:text-5xl">SIM</div>
-          <div className="font-display text-3xl tabular-nums">{yes}</div>
-        </div>
-        <div className={`rounded-3xl p-3 text-center transition-all ${leader === 'no' ? 'scale-105 bg-coral text-white shadow-[0_0_30px_#ff6b4a]' : 'bg-coral/20 text-coral'}`}>
-          <div className="font-display text-4xl sm:text-5xl">NÃO</div>
-          <div className="font-display text-3xl tabular-nums">{no}</div>
-        </div>
-      </div>
-      {mode === 'majority' ? (
-        q.answers.length > 0 && (
-          <div className="text-center font-display text-2xl">
-            {leader === null ? '🤷 EMPATE!' : leader === 'yes' ? '👍 A MAIORIA DISSE SIM' : '👎 A MAIORIA DISSE NÃO'}
-          </div>
-        )
-      ) : (
-        <ul className="grid grid-cols-2 gap-2">
-          {q.answers.map((a) => (
-            <li key={a.playerId} className={`truncate rounded-xl px-3 py-2 font-bold ${a.answer === 'yes' ? 'bg-lime/25' : 'bg-coral/25'}`}>
-              {a.answer === 'yes' ? '👍' : '👎'} {a.name}
-            </li>
-          ))}
-        </ul>
-      )}
-    </Card>
+    <div data-testid="last-answer" className={`anim-rise rounded-full px-4 py-1.5 text-center font-bold ${yes ? 'bg-lime text-ink' : 'bg-coral text-white'} ${className}`}>
+      {last.playerId === youId ? 'Sua última resposta' : `${last.name} recebeu`}: {yes ? '👍 SIM' : '👎 NÃO'}
+    </div>
   );
 }
 
@@ -211,34 +165,15 @@ function AnswersBoard({ q, mode }: { q: QuestionView | null; mode: 'majority' | 
 
 function OthersTurn() {
   const { state, current, me } = useRoom();
-  const { act } = useGame();
   const t = state.turn!;
-  const q = t.question;
-  const myAnswer = q?.answers.find((a) => a.playerId === state.youId)?.answer;
   const currentChar = current ? state.visible[current.id] : undefined;
-  const [sent, setSent] = useState<string | null>(null);
-
-  useEffect(() => {
-    setSent(null);
-    if (q) {
-      sfx.question();
-      vibrate(80);
-    }
-  }, [q?.id]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const answer = async (a: 'yes' | 'no') => {
-    if (!q) return;
-    setSent(a);
-    const r = await act('turn:answer', { questionId: q.id, answer: a });
-    if (!r.ok) setSent(null);
-  };
-  const shown = myAnswer ?? (sent && q ? sent : null);
 
   return (
     <div className="safe-pad mx-auto flex min-h-full max-w-2xl flex-col gap-3">
       <TopBar />
+      <LastAnswerPill last={state.lastAnswer} youId={state.youId} />
       <Card className="text-center">
-        <div className="text-sm font-bold text-white/60">TURNO {t.turnNumber} • VEZ DE</div>
+        <div className="text-sm font-bold text-white/60">VEZ DE</div>
         <div className="font-display text-4xl leading-tight text-yellow">{current?.name}</div>
         {currentChar && (
           <div className="mt-2 rounded-2xl bg-white px-3 py-2 text-ink">
@@ -252,30 +187,15 @@ function OthersTurn() {
 
       {t.stage === 'intro' && <Status emoji="⏳" text={`${current?.name} está se preparando para revelar…`} />}
       {(t.stage === 'countdown' || t.stage === 'reveal') && (
-        <Status emoji="👀" text={t.stage === 'countdown' ? `${current?.name} está colocando o celular na testa…` : `OLHE A TESTA DE ${current?.name?.toUpperCase()}!`} highlight={t.stage === 'reveal'} />
+        <Status
+          emoji="👀"
+          text={t.stage === 'countdown' ? `${current?.name} está colocando o celular na testa…` : `OLHE A TESTA DE ${current?.name?.toUpperCase()}!`}
+          highlight={t.stage === 'reveal'}
+        />
       )}
-      {t.stage === 'play' &&
-        (q ? (
-          <div key={q.id} className="anim-pop space-y-3 rounded-3xl bg-panel p-4 ring-2 ring-violet">
-            <div className="text-center">
-              <div className="font-display text-2xl text-cyan">{current?.name} PERGUNTOU!</div>
-              <div className="font-display text-3xl">QUAL A RESPOSTA?</div>
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <Button size="xl" variant="lime" className={`!py-8 ${shown === 'yes' ? 'ring-4 ring-white' : shown ? 'opacity-50' : ''}`} onClick={() => answer('yes')}>
-                👍 SIM
-              </Button>
-              <Button size="xl" variant="coral" className={`!py-8 ${shown === 'no' ? 'ring-4 ring-white' : shown ? 'opacity-50' : ''}`} onClick={() => answer('no')}>
-                👎 NÃO
-              </Button>
-            </div>
-            <p className="text-center text-sm font-bold text-white/70">
-              {shown ? `Você respondeu ${shown === 'yes' ? 'SIM' : 'NÃO'} (toque para mudar)` : 'Toque para responder'} • {q.answers.length}/{q.expected} responderam
-            </p>
-          </div>
-        ) : (
-          <Status emoji="🤔" text={`Aguardando ${current?.name} fazer uma pergunta…`} />
-        ))}
+      {t.stage === 'play' && (
+        <Status emoji="🗣️" text={`${current?.name} vai fazer uma pergunta — respondam em voz alta: SIM ou NÃO!`} />
+      )}
 
       {me.finished && state.own && (
         <div className="rounded-2xl bg-lime/20 px-4 py-2 text-center font-bold text-lime">✅ Você acertou! Você era {state.own.name}</div>
@@ -309,6 +229,7 @@ export function OrderStrip() {
               className={`shrink-0 rounded-2xl px-3 py-2 text-sm font-bold ${isCur ? 'bg-yellow text-ink' : p.finished ? 'bg-lime/20 text-lime' : 'bg-white/5 text-white/70'}`}
             >
               {p.finished ? '✅' : isCur ? '▶' : `${i + 1}.`} {p.name}
+              {!p.finished && p.questions > 0 && <span className="ml-1 opacity-60">({p.questions}❓)</span>}
               {!p.connected && ' 📵'}
             </div>
           );

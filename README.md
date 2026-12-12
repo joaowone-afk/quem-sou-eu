@@ -110,12 +110,12 @@ Todas as variáveis estão documentadas em [`.env.example`](.env.example).
 | **Sala** | HOST vê os jogadores, renomeia, remove, arrasta para definir a ordem (ou usa ▲▼ / 🔀), escolhe categorias e regras. Código, link, botão copiar/compartilhar e QR Code. | HOST |
 | **Iniciar** | Só com ≥ 2 jogadores. Servidor sorteia personagens únicos das categorias escolhidas. | HOST |
 | **PREPARE-SE!** | 5 s com bipe a cada segundo, "Coloque o celular na testa!" em todos os celulares ao mesmo tempo. | Servidor |
-| **Apresentação** | 10 s: cada celular mostra o personagem de todos os **outros** (o seu aparece como `???`). Bipe por segundo. Depois tudo some. | Servidor |
+| **Apresentação** | 10 s: todos com o celular na testa; cada celular mostra **o próprio personagem** em letras gigantes para os outros lerem. Bipe por segundo; ao final, 🔔 sininho + "PODE OLHAR O CELULAR!". | Servidor |
 | **É A SUA VEZ!** | O jogador da vez toca **REVELAR** → 5 s "COLOQUE O CELULAR NA TESTA!" → nome em letras gigantes (alto contraste) por 5 s **só no celular dele**, para os outros lerem na testa → some sozinho. | Jogador da vez + servidor |
-| **Perguntas** | "QUAL A RESPOSTA PRA MINHA PERGUNTA?" abre a votação nos outros celulares (SIM/NÃO, pode mudar). O jogador da vez vê o placar SIM × NÃO, a resposta predominante ou as respostas individuais (configurável). Ele não pode responder à própria pergunta. | Jogador da vez / demais |
+| **Pergunta** | O jogador da vez faz **uma** pergunta em voz alta, os outros respondem em voz alta e ele marca **SIM** ou **NÃO** (botões já na tela). A vez passa para o próximo da ordem, em rodízio. Todos veem a última resposta. | Jogador da vez |
 | **CONFERIR** | Repete a sequência de 5 s + 5 s de revelação, apenas no próprio celular. | Jogador da vez |
-| **ACERTEI!** | Confirmação "VOCÊ DESCOBRIU QUEM É?" → **SIM, ACERTEI!** ou **VOLTAR AO JOGO**. Ao confirmar, registra posição e tempo e passa para o próximo da ordem. | Jogador da vez |
-| **FIM DE JOGO!** | Classificação: posição, nome, personagem, ordem de conclusão, tempo do turno, nº de perguntas e de conferências. **JOGAR NOVAMENTE** (HOST, mantém jogadores e permite reorganizar; personagens novos), **VOLTAR AO MENU**, **COMPARTILHAR RESULTADO**. | — |
+| **ACERTEI!** | Confirmação "VOCÊ DESCOBRIU QUEM É?" → **SIM, ACERTEI!** ou **VOLTAR AO JOGO**. Ao confirmar, registra a posição e o jogador sai do rodízio. A partida acaba quando todos acertam. | Jogador da vez |
+| **FIM DE JOGO!** | Classificação pela ordem de acerto: posição, nome, personagem, tempo total nas suas vezes, nº de perguntas e de conferências. **JOGAR NOVAMENTE** (HOST, mantém jogadores e permite reorganizar; personagens novos), **VOLTAR AO MENU**, **COMPARTILHAR RESULTADO**. | — |
 
 **Regras aplicadas pelo servidor:** só o HOST inicia, reordena, renomeia ou remove; um turno por vez; CONFERIR/REVELAR/ACERTEI só no próprio turno; não é possível pular o turno sem ACERTEI; quem não é da vez não avança a partida; entrada com a partida em andamento só se o HOST liberar (o novo jogador vai para o fim da fila); personagens nunca se repetem na partida (e o sorteio evita os das partidas anteriores da mesma sala).
 
@@ -140,8 +140,8 @@ Todas as variáveis estão documentadas em [`.env.example`](.env.example).
 - **Servidor autoritativo:** todas as ações (`turn:reveal`, `turn:check`, `turn:ask`, `turn:answer`, `turn:guessed`, `host:*`) são validadas em `server/src/room.ts`. Ações fora de hora, de quem não é da vez ou não é HOST são rejeitadas. Isso também protege contra clique duplo (e o cliente bloqueia o botão até a resposta).
 - **Os cronômetros são do servidor:** ele agenda as transições (5 s, 10 s, 5 s + 5 s) e envia o horário de término. Os celulares sincronizam o relógio com o servidor (`time:sync`, estilo NTP), então todos contam juntos mesmo com relógios diferentes. Os bipes seguem esse cronômetro.
 - **Estado personalizado:** `Room.viewFor(jogadorId)` monta um estado diferente para cada celular. O personagem de um jogador:
-  - **nunca** é enviado ao próprio dispositivo, exceto durante a revelação autorizada (etapa `reveal` do turno dele), depois que ele acerta e no fim de jogo;
-  - é enviado aos outros apenas na apresentação de 10 s, durante o turno daquele jogador (se a regra "mostrar o personagem da vez" estiver ativa), depois que ele acerta e no fim.
+  - só chega ao próprio celular nos momentos em que ele está **na testa**: a apresentação de 10 s e a revelação de 5 s (REVELAR/CONFERIR), além de depois que ele acerta e no fim de jogo;
+  - chega aos celulares dos outros durante a vez daquele jogador (se a regra "mostrar o personagem da vez" estiver ativa), depois que ele acerta e no fim.
   - Não depende de CSS/JS para esconder: o dado simplesmente não chega ao aparelho. Os testes conferem isso em todos os estados recebidos.
 - **Sessão e reconexão:** ao entrar, cada jogador recebe `playerId` + `token` secreto (salvos no `localStorage`). Se a internet cair, o cliente reconecta sozinho (com ping/pong para detectar quedas silenciosas) e chama `room:resume`; o servidor devolve o estado atual (inclusive no meio de uma revelação). Recarregar a página também retoma a sessão. Se a mesma sessão abrir em outra aba, a anterior é desconectada.
 
@@ -174,10 +174,10 @@ O que é verificado automaticamente:
 - criação de sala; entrada por **link** e por **código**; QR Code exibido;
 - HOST renomeia, arrasta (toque real) e usa ▲▼ para ordenar; não-HOST não consegue;
 - início sincronizado (mesmo horário de término em todos); PREPARE-SE com bipes;
-- apresentação de 10 s: cada um vê os outros e `???` no próprio card; personagens únicos;
+- apresentação de 10 s: cada celular mostra o próprio personagem (e nenhum dos outros); sininho ao final; personagens únicos;
 - **nenhum estado recebido contém o próprio personagem fora da revelação autorizada** (o HTML do jogador da vez também é inspecionado);
 - REVELAR / CONFERIR: contagem → revelação de exatamente 5 s só no próprio celular → some;
-- perguntas: SIM/NÃO dos outros, troca de resposta, bloqueio da autorresposta, resposta predominante;
+- vez: o próprio jogador marca SIM/NÃO, a vez passa em rodízio, todos veem a última resposta; ninguém fora da vez consegue responder;
 - ACERTEI (com VOLTAR AO JOGO), passagem automática de turno, comemoração e sons;
 - queda de internet (modo offline) e recuperação; recarregar a página no meio do turno;
 - HOST cai e volta; HOST não volta → função transferida;

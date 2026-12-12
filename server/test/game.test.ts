@@ -112,6 +112,7 @@ function assertNoLeak(c: Client) {
     if (s.own) {
       const me = s.players.find((p) => p.id === s.youId);
       const authorized =
+        s.phase === 'showcase' ||
         s.phase === 'finished' ||
         me?.finished ||
         (s.phase === 'turn' && s.turn?.playerId === s.youId && s.turn.stage === 'reveal');
@@ -120,7 +121,7 @@ function assertNoLeak(c: Client) {
   }
 }
 
-test('partida completa com 3 jogadores: ordem, apresentação, revelação, perguntas, acertos e classificação', async () => {
+test('partida completa com 3 jogadores: ordem, apresentação, revelação, respostas em rodízio, acertos e classificação', async () => {
   const { host, others, all } = await setupRoom(3);
   const [b, c] = others;
   const ids = host.state!.players.map((p) => p.id);
@@ -145,89 +146,94 @@ test('partida completa com 3 jogadores: ordem, apresentação, revelação, perg
   assert.equal(ends.size, 1, 'todos devem receber o mesmo fim de contagem');
   for (const s of prep) assert.deepEqual(s.visible, {}, 'nada é revelado na preparação');
 
-  // Apresentação geral: cada um vê os outros 2, nunca o próprio
+  // Apresentação geral: cada celular mostra o PRÓPRIO personagem (na testa); nada dos outros
   const show = await Promise.all(all.map((x) => x.until((s) => s.phase === 'showcase')));
   for (const s of show) {
-    assert.equal(Object.keys(s.visible).length, 2);
-    assert.ok(!(s.youId in s.visible));
-    assert.equal(s.own, null);
-    assert.ok(Object.values(s.visible).every((ch) => ch.category === 'games'));
+    assert.ok(s.own, 'celular mostra o próprio personagem na apresentação');
+    assert.equal(s.own!.category, 'games');
+    assert.deepEqual(s.visible, {}, 'a tela não mostra personagens dos outros');
   }
-  const allChars = new Set(show.flatMap((s) => Object.values(s.visible).map((x) => x.name)));
-  assert.equal(allChars.size, 3, 'personagens não se repetem');
+  const chars = Object.fromEntries(all.map((x, i) => [x.session!.playerId, show[i].own!.name]));
+  assert.equal(new Set(Object.values(chars)).size, 3, 'personagens não se repetem');
 
   // Turno 1 = primeiro da ordem (c)
   const t1 = await c.until((s) => s.phase === 'turn');
   assert.equal(t1.turn!.playerId, order[0]);
   assert.equal(t1.turn!.stage, 'intro');
-  // Depois da apresentação, os personagens somem (só o da vez fica visível aos outros)
+  assert.equal(t1.own, null, 'após a apresentação o próprio personagem some');
   const hostView = await host.until((s) => s.phase === 'turn');
-  assert.deepEqual(Object.keys(hostView.visible), [order[0]]);
-  const cView = c.state!;
-  assert.deepEqual(cView.visible, {}, 'o jogador da vez não vê nada');
+  assert.deepEqual(Object.keys(hostView.visible), [order[0]], 'os outros veem só o personagem da vez');
+  assert.equal(hostView.own, null);
+  assert.deepEqual(c.state!.visible, {}, 'o jogador da vez não vê nada');
 
-  // Fora do turno ninguém revela/avança
+  // Fora do turno ninguém revela/avança/responde
   assert.equal((await host.emit('turn:reveal')).ok, false);
   assert.equal((await b.emit('turn:guessed')).ok, false);
-  // ACERTEI antes de revelar não é permitido
+  assert.equal((await b.emit('turn:answer', { answer: 'yes' })).ok, false);
+  // ACERTEI / resposta antes de revelar não é permitido
   assert.equal((await c.emit('turn:guessed')).ok, false);
+  assert.equal((await c.emit('turn:answer', { answer: 'yes' })).ok, false);
 
   // REVELAR: countdown → reveal (só para c) → play
   assert.ok((await c.emit('turn:reveal')).ok);
   assert.equal((await c.emit('turn:reveal')).ok, false, 'clique duplo rejeitado');
   await c.until((s) => s.turn?.stage === 'countdown' && s.own === null);
   const rev = await c.until((s) => s.turn?.stage === 'reveal');
-  assert.ok(rev.own, 'c vê o próprio personagem durante a revelação');
+  assert.equal(rev.own?.name, chars[order[0]], 'c vê o próprio personagem durante a revelação');
   const revEnd = rev.turn!.stageEndsAt! - rev.serverNow;
   assert.ok(Math.abs(revEnd - 5000 * SCALE) < 50, 'revelação dura 5 s');
   assert.equal(host.state!.own, null, 'revelação não aparece nos outros celulares');
-  const playing = await c.until((s) => s.turn?.stage === 'play');
-  assert.equal(playing.own, null, 'personagem escondido após 5 s');
-
-  // Pergunta: c pergunta, não pode responder; outros respondem
-  assert.ok((await c.emit('turn:ask')).ok);
-  const q = (await host.until((s) => !!s.turn?.question)).turn!.question!;
-  assert.equal((await c.emit('turn:answer', { questionId: q.id, answer: 'yes' })).ok, false);
-  assert.ok((await host.emit('turn:answer', { questionId: q.id, answer: 'yes' })).ok);
-  assert.ok((await b.emit('turn:answer', { questionId: q.id, answer: 'no' })).ok);
-  assert.ok((await b.emit('turn:answer', { questionId: q.id, answer: 'yes' })).ok, 'pode mudar a resposta');
-  const answered = await c.until(
-    (s) => s.turn?.question?.answers.length === 2 && s.turn.question.answers.every((a) => a.answer === 'yes'),
-  );
-  assert.equal(answered.turn!.question!.expected, 2);
-  assert.equal((await c.emit('turn:ask')).ok, false, 'pergunta duplicada imediata é bloqueada');
+  await c.until((s) => s.turn?.stage === 'play' && s.own === null);
 
   // CONFERIR
   assert.ok((await c.emit('turn:check')).ok);
   await c.until((s) => s.turn?.stage === 'reveal' && !!s.own);
   await c.until((s) => s.turn?.stage === 'play' && !s.own);
 
-  // ACERTEI → próximo da ordem (host)
-  assert.ok((await c.emit('turn:guessed')).ok);
-  const t2 = await host.until((s) => s.turn?.turnNumber === 2);
+  // c marca a resposta (SIM) → vez passa para o próximo da ordem (host)
+  assert.equal((await c.emit('turn:answer', { answer: 'talvez' })).ok, false, 'resposta inválida');
+  assert.ok((await c.emit('turn:answer', { answer: 'yes' })).ok);
+  assert.equal((await c.emit('turn:answer', { answer: 'yes' })).ok, false, 'clique duplo não pula duas vezes');
+  const t2 = await b.until((s) => s.turn?.turnNumber === 2);
   assert.equal(t2.turn!.playerId, order[1]);
   assert.equal(t2.turn!.stage, 'intro');
-  // c acertou: agora c vê o próprio personagem e todos veem o de c
-  assert.ok(c.state!.own);
-  assert.ok(order[0] in t2.visible);
+  assert.deepEqual(t2.lastAnswer && [t2.lastAnswer.playerId, t2.lastAnswer.answer], [order[0], 'yes'], 'todos veem a resposta anterior');
 
-  for (const player of [host, b]) {
-    await player.until((s) => s.turn?.playerId === player.session!.playerId);
-    assert.ok((await player.emit('turn:reveal')).ok);
-    await player.until((s) => s.turn?.stage === 'play');
-    assert.ok((await player.emit('turn:guessed')).ok);
-  }
+  // host responde NÃO → b ; b responde SIM → volta para c (rodízio)
+  const play = async (x: Client) => {
+    await x.until((s) => s.turn?.playerId === x.session!.playerId && s.turn.stage === 'intro');
+    assert.ok((await x.emit('turn:reveal')).ok);
+    await x.until((s) => s.turn?.stage === 'play');
+  };
+  await play(host);
+  assert.ok((await host.emit('turn:answer', { answer: 'no' })).ok);
+  await play(b);
+  assert.ok((await b.emit('turn:answer', { answer: 'yes' })).ok);
+  const back = await c.until((s) => s.turn?.turnNumber === 4);
+  assert.equal(back.turn!.playerId, order[0], 'depois do último, volta para o primeiro');
+
+  // c acerta → sai do rodízio; host acerta; b fica sozinho e joga até acertar
+  await play(c);
+  assert.ok((await c.emit('turn:guessed')).ok);
+  const afterC = await host.until((s) => s.turn?.turnNumber === 5);
+  assert.equal(afterC.turn!.playerId, order[1]);
+  assert.ok(c.state!.own, 'quem acertou vê o próprio personagem');
+  assert.ok(order[0] in afterC.visible, 'todos veem o personagem de quem acertou');
+  await play(host);
+  assert.ok((await host.emit('turn:guessed')).ok);
+  await play(b);
+  assert.ok((await b.emit('turn:answer', { answer: 'no' })).ok);
+  const again = await b.until((s) => s.turn?.turnNumber === 7);
+  assert.equal(again.turn!.playerId, order[2], 'sobrou um jogador: a vez continua com ele');
+  await play(b);
+  assert.ok((await b.emit('turn:guessed')).ok);
 
   const fin = await Promise.all(all.map((x) => x.until((s) => s.phase === 'finished')));
   const r = fin[0].results!;
-  assert.deepEqual(
-    r.map((x) => x.playerId),
-    order,
-    'classificação segue a ordem de conclusão',
-  );
+  assert.deepEqual(r.map((x) => x.playerId), order, 'classificação segue a ordem de acerto');
   assert.deepEqual(r.map((x) => x.position), [1, 2, 3]);
   assert.ok(r.every((x) => x.turnMs > 0 && x.character.name));
-  assert.equal(r[0].questions, 1);
+  assert.deepEqual(r.map((x) => x.questions), [1, 1, 2], 'perguntas contadas por jogador');
   assert.equal(r[0].checks, 1);
 
   all.forEach(assertNoLeak);
@@ -237,10 +243,9 @@ test('partida completa com 3 jogadores: ordem, apresentação, revelação, perg
   assert.ok((await host.emit('host:playAgain')).ok);
   await b.until((s) => s.phase === 'lobby' && s.players.length === 3 && s.results === null);
   assert.ok((await host.emit('host:start')).ok);
-  const show2 = await host.until((s) => s.phase === 'showcase');
-  const names2 = Object.values(show2.visible).map((x) => x.name);
+  const show2 = await Promise.all(all.map((x) => x.until((s) => s.phase === 'showcase' && s.matchNumber === 2)));
   const first = new Set(r.map((x) => x.character.name));
-  assert.ok(names2.every((n) => !first.has(n)), 'nova partida sorteia personagens novos');
+  assert.ok(show2.every((s) => !first.has(s.own!.name)), 'nova partida sorteia personagens novos');
 
   all.forEach((x) => x.close());
 });

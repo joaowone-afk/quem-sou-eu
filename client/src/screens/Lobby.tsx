@@ -357,18 +357,6 @@ function HostSettings() {
 
       <div className="space-y-2">
         <h2 className="font-display text-2xl">Regras</h2>
-        <div className="grid grid-cols-2 gap-2 rounded-2xl bg-white/5 p-1">
-          {(['majority', 'individual'] as const).map((m) => (
-            <button
-              key={m}
-              type="button"
-              onClick={() => act('host:settings', { answerMode: m })}
-              className={`rounded-xl px-2 py-2 text-sm font-bold ${s.answerMode === m ? 'bg-cyan text-ink' : 'text-white/60'}`}
-            >
-              {m === 'majority' ? '📊 Resposta predominante' : '👥 Respostas individuais'}
-            </button>
-          ))}
-        </div>
         <Toggle
           checked={s.showCurrentToOthers}
           onChange={(v) => act('host:settings', { showCurrentToOthers: v })}
