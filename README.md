@@ -142,7 +142,7 @@ Todas as variáveis estão documentadas em [`.env.example`](.env.example).
 - **Os cronômetros são do servidor:** ele agenda as transições (5 s, 10 s, 5 s + 5 s) e envia o horário de término. Os celulares sincronizam o relógio com o servidor (`time:sync`, estilo NTP), então todos contam juntos mesmo com relógios diferentes. Os bipes seguem esse cronômetro.
 - **Estado personalizado:** `Room.viewFor(jogadorId)` monta um estado diferente para cada celular. O personagem de um jogador:
   - só chega ao próprio celular nos momentos em que ele está **na testa**: a apresentação de 10 s e a revelação de 5 s (REVELAR/CONFERIR), além de depois que ele acerta e no fim de jogo;
-  - chega aos celulares dos outros durante a vez daquele jogador (se a regra "mostrar o personagem da vez" estiver ativa), depois que ele acerta e no fim.
+  - nunca aparece no celular dos outros durante a vez daquele jogador (só na testa dele, para não correr o risco de ele ver de relance na tela de alguém); chega aos outros só depois que ele acerta e no fim.
   - Não depende de CSS/JS para esconder: o dado simplesmente não chega ao aparelho. Os testes conferem isso em todos os estados recebidos.
 - **Sessão e reconexão:** ao entrar, cada jogador recebe `playerId` + `token` secreto (salvos no `localStorage`). Se a internet cair, o cliente reconecta sozinho (com ping/pong para detectar quedas silenciosas) e chama `room:resume`; o servidor devolve o estado atual (inclusive no meio de uma revelação). Recarregar a página também retoma a sessão. Se a mesma sessão abrir em outra aba, a anterior é desconectada.
 

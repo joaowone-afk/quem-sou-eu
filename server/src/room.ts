@@ -105,7 +105,6 @@ export class Room {
     this.settings = {
       categories: bank.categories.map((c) => c.id),
       allowLateJoin: false,
-      showCurrentToOthers: true,
     };
   }
 
@@ -274,7 +273,6 @@ export class Room {
       s.categories = cats;
     }
     if (typeof patch.allowLateJoin === 'boolean') s.allowLateJoin = patch.allowLateJoin;
-    if (typeof patch.showCurrentToOthers === 'boolean') s.showCurrentToOthers = patch.showCurrentToOthers;
     this.settings = s;
     this.touch();
   }
@@ -464,8 +462,9 @@ export class Room {
       if (!p.character || p.id === viewerId) continue;
       const show =
         this.phase === 'finished' ||
-        (this.phase === 'turn' && p.finished) ||
-        (this.phase === 'turn' && this.settings.showCurrentToOthers && t?.playerId === p.id);
+        (this.phase === 'turn' && p.finished);
+      // O personagem da vez NÃO aparece na tela dos outros: ele já está na testa de quem pergunta,
+      // e mostrar em todos os celulares arrisca o próprio jogador ver de relance.
       if (show) visible[p.id] = p.character;
     }
 

@@ -174,7 +174,7 @@ async function main() {
     // ---------------------------------------------------------------- vez do Caio
     log('Vez do Caio: REVELAR, CONFERIR e resposta SIM');
     await caio.page.getByText('É A SUA VEZ!').waitFor({ timeout: 8000 });
-    check((await host.page.getByTestId('current-character').innerText()).toUpperCase() === seen['Caio'].toUpperCase(), 'outros veem o personagem da vez');
+    check(await host.page.getByTestId('current-character').count() === 0 && !(await host.page.locator('body').innerText()).toUpperCase().includes(seen['Caio'].toUpperCase()), 'personagem da vez NÃO aparece no celular dos outros');
     check(!(await caio.page.content()).toUpperCase().includes(seen['Caio'].toUpperCase()), 'HTML do Caio NÃO contém o próprio personagem fora da revelação');
     await shot(caio, '05-your-turn');
     await caio.page.getByRole('button', { name: /REVELAR/ }).click();

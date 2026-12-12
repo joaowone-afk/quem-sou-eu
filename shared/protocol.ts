@@ -31,7 +31,6 @@ export interface CategoryInfo {
 export interface Settings {
   categories: string[]; // ids das categorias selecionadas
   allowLateJoin: boolean;
-  showCurrentToOthers: boolean;
 }
 
 export interface PublicPlayer {

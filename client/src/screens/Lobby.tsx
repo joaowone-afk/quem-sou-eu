@@ -358,12 +358,6 @@ function HostSettings() {
       <div className="space-y-2">
         <h2 className="font-display text-2xl">Regras</h2>
         <Toggle
-          checked={s.showCurrentToOthers}
-          onChange={(v) => act('host:settings', { showCurrentToOthers: v })}
-          label="Mostrar o personagem da vez aos outros"
-          hint="Ajuda quem responde a lembrar o personagem durante o turno."
-        />
-        <Toggle
           checked={s.allowLateJoin}
           onChange={(v) => act('host:settings', { allowLateJoin: v })}
           label="Permitir entrada com a partida em andamento"

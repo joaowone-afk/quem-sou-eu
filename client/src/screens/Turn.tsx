@@ -176,7 +176,6 @@ function LastAnswerPill({ last, youId, className = '' }: { last: LastAnswer | nu
 function OthersTurn() {
   const { state, current, me } = useRoom();
   const t = state.turn!;
-  const currentChar = current ? state.visible[current.id] : undefined;
 
   return (
     <div className="safe-pad mx-auto flex min-h-full max-w-2xl flex-col gap-3">
@@ -185,14 +184,6 @@ function OthersTurn() {
       <Card className="text-center">
         <div className="text-sm font-bold text-white/60">VEZ DE • RODADA {t.round}</div>
         <div className="font-display text-4xl leading-tight text-yellow">{current?.name}</div>
-        {currentChar && (
-          <div className="mt-2 rounded-2xl bg-white px-3 py-2 text-ink">
-            <div className="text-xs font-black uppercase tracking-widest text-ink/50">o personagem é</div>
-            <div className="font-display text-3xl leading-tight" data-testid="current-character">
-              {currentChar.name}
-            </div>
-          </div>
-        )}
       </Card>
 
       {t.stage === 'intro' && <Status emoji="⏳" text={`${current?.name} está se preparando para revelar…`} />}
@@ -204,7 +195,7 @@ function OthersTurn() {
         />
       )}
       {t.stage === 'play' && (
-        <Status emoji="🗣️" text={`${current?.name} vai fazer uma pergunta — respondam em voz alta: SIM ou NÃO!`} />
+        <Status emoji="🗣️" text={t.round > 1 ? `${current?.name} vai fazer uma pergunta. Se esquecer o personagem, ${current?.name} toca CONFERIR e mostra na testa.` : `${current?.name} vai fazer uma pergunta — respondam em voz alta: SIM ou NÃO!`} />
       )}
 
       {me.finished && state.own && (

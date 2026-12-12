@@ -162,7 +162,7 @@ test('partida completa com 3 jogadores: ordem, apresentação, revelação, resp
   assert.equal(t1.turn!.stage, 'intro');
   assert.equal(t1.own, null, 'após a apresentação o próprio personagem some');
   const hostView = await host.until((s) => s.phase === 'turn');
-  assert.deepEqual(Object.keys(hostView.visible), [order[0]], 'os outros veem só o personagem da vez');
+  assert.deepEqual(hostView.visible, {}, 'o personagem da vez não aparece no celular dos outros');
   assert.equal(hostView.own, null);
   assert.deepEqual(c.state!.visible, {}, 'o jogador da vez não vê nada');
 
