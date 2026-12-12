@@ -1,253 +1,125 @@
+/**
+ * Servidor Node: HTTP (site estático + API) e WebSocket (/ws/CODIGO).
+ * Usado em desenvolvimento, nos testes e em hospedagens Node/Docker.
+ * A versão Cloudflare (worker.ts) usa exatamente a mesma lógica (RoomHost/Room).
+ */
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { existsSync, readFileSync, statSync, createReadStream } from 'node:fs';
-import { randomInt } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { Server, type Socket } from 'socket.io';
-import type { Ack, ClientToServer, ServerToClient, SessionInfo } from '../../shared/protocol.js';
-import { CharacterBank } from './characters.js';
-import { GameError, Room, cleanName } from './room.js';
+import { WebSocketServer, type WebSocket } from 'ws';
+import { CharacterBank, randomCode, type RawBank } from './characters.js';
+import { RoomHost, type Conn } from './hub.js';
 import { saveMatch } from './db.js';
-
-type GameSocket = Socket<ClientToServer, ServerToClient, Record<string, never>, { code?: string; playerId?: string }>;
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const STATIC_DIR = process.env.STATIC_DIR || path.resolve(here, '../../client/dist');
+const CHARACTERS_FILE = process.env.CHARACTERS_FILE || path.resolve(here, '../data/characters.json');
 const ROOM_IDLE_TTL_MS = Number(process.env.ROOM_IDLE_TTL_MS || 2 * 60 * 60 * 1000);
-const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // sem 0/O/1/I
 
 export function createGameServer() {
-  const bank = new CharacterBank();
-  const rooms = new Map<string, Room>();
-  const pending = new Set<Room>();
+  const bank = new CharacterBank(JSON.parse(readFileSync(CHARACTERS_FILE, 'utf8')) as RawBank);
+  const hosts = new Map<string, RoomHost>();
+  const origins = (process.env.CLIENT_ORIGIN || '*').split(',').map((s) => s.trim()).filter(Boolean);
 
-  const origins = (process.env.CLIENT_ORIGIN || '*')
-    .split(',')
-    .map((s) => s.trim())
-    .filter(Boolean);
+  const hostFor = (code: string) => {
+    let h = hosts.get(code);
+    if (!h) {
+      h = new RoomHost(code, bank, (room) => room.results && void saveMatch(room.code, room.matchNumber, room.results));
+      hosts.set(code, h);
+    }
+    return h;
+  };
 
-  const http = createServer((req, res) => handleHttp(req, res, bank, rooms));
-  const io = new Server<ClientToServer, ServerToClient>(http, {
-    cors: { origin: origins.includes('*') ? true : origins, credentials: true },
-    pingInterval: 10_000,
-    pingTimeout: 8_000,
+  const cors = (req: IncomingMessage, res: ServerResponse) => {
+    const origin = req.headers.origin;
+    if (origin && (origins.includes('*') || origins.includes(origin))) {
+      res.setHeader('access-control-allow-origin', origin);
+      res.setHeader('vary', 'origin');
+    }
+  };
+
+  const http = createServer((req, res) => {
+    const url = new URL(req.url || '/', 'http://x');
+    cors(req, res);
+    if (req.method === 'OPTIONS') {
+      res.writeHead(204, { 'access-control-allow-methods': 'POST, GET', 'access-control-allow-headers': 'content-type' });
+      res.end();
+      return;
+    }
+    if (url.pathname === '/health') {
+      json(res, 200, { ok: true, rooms: hosts.size, characters: bank.total });
+      return;
+    }
+    if (url.pathname === '/api/rooms' && req.method === 'POST') {
+      let code = randomCode();
+      while (hosts.get(code)?.reserved || hosts.get(code)?.room) code = randomCode();
+      hostFor(code).reserved = true;
+      json(res, 200, { code });
+      return;
+    }
+    serveStatic(req, res, url);
   });
 
-  /** Envia para cada jogador apenas o que ele pode ver (estado personalizado). */
-  const flush = (room: Room) => {
-    pending.delete(room);
-    if (!rooms.has(room.code)) return;
-    for (const p of room.players.values()) {
-      if (p.socketId) io.to(p.socketId).emit('state', room.viewFor(p.id));
+  const wss = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024 });
+  http.on('upgrade', (req, socket, head) => {
+    const url = new URL(req.url || '/', 'http://x');
+    const m = url.pathname.match(/^\/ws\/([A-Za-z0-9]{4,8})$/);
+    const origin = req.headers.origin;
+    if (!m || (origin && !origins.includes('*') && !origins.includes(origin))) {
+      socket.destroy();
+      return;
     }
-  };
+    wss.handleUpgrade(req, socket, head, (ws) => attach(ws, hostFor(m[1].toUpperCase())));
+  });
 
-  const hooks = {
-    changed(room: Room) {
-      // Agrupa várias mudanças do mesmo tick em um único envio.
-      if (pending.has(room)) return;
-      pending.add(room);
-      queueMicrotask(() => flush(room));
-    },
-    finished(room: Room) {
-      if (room.results) void saveMatch(room.code, room.matchNumber, room.results);
-    },
-  };
-
-  const newCode = () => {
-    for (;;) {
-      let c = '';
-      for (let i = 0; i < 5; i++) c += CODE_ALPHABET[randomInt(CODE_ALPHABET.length)];
-      if (!rooms.has(c)) return c;
-    }
+  const attach = (ws: WebSocket, host: RoomHost) => {
+    const conn: Conn = {
+      id: randomUUID(),
+      lastSeen: Date.now(),
+      send: (d) => ws.readyState === ws.OPEN && ws.send(d),
+      close: (c, r) => ws.close(c, r),
+    };
+    host.open(conn);
+    ws.on('message', (data) => host.message(conn, String(data)));
+    ws.on('close', () => host.closed(conn));
+    ws.on('error', () => host.closed(conn));
   };
 
   const sweeper = setInterval(() => {
     const now = Date.now();
-    for (const [code, room] of rooms) {
-      if (room.emptySince !== null && now - room.emptySince > ROOM_IDLE_TTL_MS) {
-        room.dispose();
-        rooms.delete(code);
+    for (const [code, h] of hosts) {
+      h.reap(now);
+      if (h.isDisposable(now, ROOM_IDLE_TTL_MS)) {
+        h.dispose();
+        hosts.delete(code);
       }
     }
-  }, 60_000);
+  }, 15_000);
   sweeper.unref();
-
-  io.on('connection', (socket: GameSocket) => {
-    const roomOf = () => {
-      const code = socket.data.code;
-      const room = code ? rooms.get(code) : undefined;
-      const pid = socket.data.playerId;
-      if (!room || !pid || !room.players.has(pid)) throw new GameError('Você não está em uma sala.');
-      return { room, pid };
-    };
-
-    const bind = (room: Room, playerId: string) => {
-      const prevCode = socket.data.code;
-      if (prevCode && prevCode !== room.code) leaveCurrent(false);
-      const p = room.players.get(playerId)!;
-      if (p.socketId && p.socketId !== socket.id) {
-        // A mesma sessão abriu em outra aba/aparelho: a anterior é desconectada.
-        io.to(p.socketId).emit('session:replaced');
-        io.sockets.sockets.get(p.socketId)?.disconnect(true);
-      }
-      socket.data.code = room.code;
-      socket.data.playerId = playerId;
-      room.attach(playerId, socket.id);
-      return { code: room.code, playerId, token: p.token } satisfies SessionInfo;
-    };
-
-    const leaveCurrent = (remove: boolean) => {
-      const code = socket.data.code;
-      const pid = socket.data.playerId;
-      const room = code ? rooms.get(code) : undefined;
-      if (room && pid && room.players.has(pid)) {
-        if (remove) room.removePlayer(pid);
-        else room.detach(pid, socket.id);
-      }
-      socket.data.code = undefined;
-      socket.data.playerId = undefined;
-    };
-
-    /** Envolve um handler: valida, captura erros de regra e responde via ack. */
-    const handle =
-      <P extends unknown[]>(fn: (...args: P) => unknown) =>
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      (...args: [...P, (a: Ack<any>) => void]) => {
-        const ack = args[args.length - 1] as unknown;
-        const reply = typeof ack === 'function' ? (ack as (a: Ack) => void) : () => {};
-        try {
-          const data = fn(...(args.slice(0, -1) as P));
-          reply({ ok: true, data });
-        } catch (e) {
-          if (e instanceof GameError) reply({ ok: false, error: e.message });
-          else {
-            console.error(e);
-            reply({ ok: false, error: 'Erro inesperado no servidor.' });
-          }
-        }
-      };
-
-    socket.on('time:sync', (t0, ack) => {
-      if (typeof ack === 'function') ack(Date.now());
-    });
-
-    socket.on(
-      'room:create',
-      handle((p: { name: string }) => {
-        const name = cleanName(p?.name);
-        const room = new Room(newCode(), bank, hooks);
-        rooms.set(room.code, room);
-        const player = room.addPlayer(name);
-        return bind(room, player.id);
-      }),
-    );
-
-    socket.on(
-      'room:join',
-      handle((p: { code: string; name: string }) => {
-        const code = String(p?.code ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-        const room = rooms.get(code);
-        if (!room) throw new GameError('Sala não encontrada. Confira o código.');
-        const player = room.addPlayer(p?.name);
-        return bind(room, player.id);
-      }),
-    );
-
-    socket.on(
-      'room:resume',
-      handle((p: SessionInfo) => {
-        const room = rooms.get(String(p?.code ?? '').toUpperCase());
-        const player = room?.players.get(String(p?.playerId));
-        if (!room || !player || player.token !== p?.token) throw new GameError('SESSION_EXPIRED');
-        return bind(room, player.id);
-      }),
-    );
-
-    socket.on('room:leave', handle(() => leaveCurrent(true)));
-
-    socket.on('host:rename', handle((p: { playerId: string; name: string }) => {
-      const { room, pid } = roomOf();
-      room.rename(pid, p?.playerId, p?.name);
-    }));
-    socket.on('host:kick', handle((p: { playerId: string }) => {
-      const { room, pid } = roomOf();
-      const target = room.players.get(p?.playerId);
-      room.kick(pid, p?.playerId);
-      if (target?.socketId) {
-        const s = io.sockets.sockets.get(target.socketId);
-        s?.emit('kicked', 'Você foi removido da sala pelo HOST.');
-        if (s) {
-          s.data.code = undefined;
-          s.data.playerId = undefined;
-        }
-      }
-    }));
-    socket.on('host:reorder', handle((p: { order: string[] }) => {
-      const { room, pid } = roomOf();
-      if (!Array.isArray(p?.order)) throw new GameError('Ordem inválida.');
-      room.reorder(pid, p.order.map(String));
-    }));
-    socket.on('host:shuffle', handle(() => {
-      const { room, pid } = roomOf();
-      room.shuffleOrder(pid);
-    }));
-    socket.on('host:settings', handle((p) => {
-      const { room, pid } = roomOf();
-      room.updateSettings(pid, (p ?? {}) as never);
-    }));
-    socket.on('host:start', handle(() => {
-      const { room, pid } = roomOf();
-      room.start(pid);
-    }));
-    socket.on('host:playAgain', handle(() => {
-      const { room, pid } = roomOf();
-      room.playAgain(pid);
-    }));
-    socket.on('host:transfer', handle((p: { playerId: string }) => {
-      const { room, pid } = roomOf();
-      room.transferHost(pid, p?.playerId);
-    }));
-
-    socket.on('turn:reveal', handle(() => {
-      const { room, pid } = roomOf();
-      room.reveal(pid);
-    }));
-    socket.on('turn:check', handle(() => {
-      const { room, pid } = roomOf();
-      room.check(pid);
-    }));
-    socket.on('turn:ask', handle(() => {
-      const { room, pid } = roomOf();
-      room.ask(pid);
-    }));
-    socket.on('turn:answer', handle((p: { questionId: string; answer: 'yes' | 'no' }) => {
-      const { room, pid } = roomOf();
-      room.answer(pid, String(p?.questionId), p?.answer);
-    }));
-    socket.on('turn:guessed', handle(() => {
-      const { room, pid } = roomOf();
-      room.guessed(pid);
-    }));
-
-    socket.on('disconnect', () => leaveCurrent(false));
-  });
 
   return {
     http,
-    io,
-    rooms,
+    hosts,
     bank,
     close: () =>
       new Promise<void>((resolve) => {
         clearInterval(sweeper);
-        for (const r of rooms.values()) r.dispose();
-        io.close(() => resolve());
+        for (const h of hosts.values()) h.dispose();
+        for (const c of wss.clients) c.terminate();
+        wss.close();
+        http.close(() => resolve());
       }),
   };
 }
 
-// ------------------------------------------------------------------ HTTP (estáticos + saúde)
+function json(res: ServerResponse, status: number, body: unknown) {
+  res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+  res.end(JSON.stringify(body));
+}
+
+// ------------------------------------------------------------------ arquivos estáticos
 
 const MIME: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -263,13 +135,7 @@ const MIME: Record<string, string> = {
   '.txt': 'text/plain; charset=utf-8',
 };
 
-function handleHttp(req: IncomingMessage, res: ServerResponse, bank: CharacterBank, rooms: Map<string, Room>) {
-  const url = new URL(req.url || '/', 'http://x');
-  if (url.pathname === '/health') {
-    res.writeHead(200, { 'content-type': 'application/json' });
-    res.end(JSON.stringify({ ok: true, rooms: rooms.size, characters: bank.total }));
-    return;
-  }
+function serveStatic(req: IncomingMessage, res: ServerResponse, url: URL) {
   if (req.method !== 'GET' && req.method !== 'HEAD') {
     res.writeHead(405).end();
     return;
@@ -282,7 +148,7 @@ function handleHttp(req: IncomingMessage, res: ServerResponse, bank: CharacterBa
   const rel = path.normalize(decodeURIComponent(url.pathname)).replace(/^([/\\])+/, '');
   let file = path.join(STATIC_DIR, rel);
   if (!file.startsWith(STATIC_DIR) || !existsSync(file) || statSync(file).isDirectory()) {
-    file = path.join(STATIC_DIR, 'index.html'); // SPA fallback
+    file = path.join(STATIC_DIR, 'index.html'); // SPA
   }
   const ext = path.extname(file);
   const immutable = file.includes(`${path.sep}assets${path.sep}`);

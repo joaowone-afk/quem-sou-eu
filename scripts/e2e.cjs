@@ -13,7 +13,7 @@ const fs = require('node:fs');
 
 const PORT = Number(process.env.E2E_PORT || 4123);
 const SCALE = process.env.E2E_TIME_SCALE || '0.5';
-const BASE = `http://localhost:${PORT}`;
+const BASE = process.env.E2E_BASE || `http://localhost:${PORT}`;
 const SHOTS = process.env.E2E_SHOTS || path.join(__dirname, '..', 'e2e-screenshots');
 fs.mkdirSync(SHOTS, { recursive: true });
 
@@ -41,12 +41,13 @@ const AUDIO_SPY = () => {
 };
 
 async function main() {
-  const server = spawn(process.execPath, ['server/dist/index.js'], {
+  const external = !!process.env.E2E_BASE;
+  const server = external ? null : spawn(process.execPath, ['server/dist/index.js'], {
     cwd: path.join(__dirname, '..'),
     env: { ...process.env, PORT: String(PORT), TIME_SCALE: SCALE, HOST_GRACE_MS: '30000' },
     stdio: ['ignore', 'pipe', 'inherit'],
   });
-  await new Promise((resolve, reject) => {
+  if (server) await new Promise((resolve, reject) => {
     server.stdout.on('data', (d) => {
       process.stdout.write(`[server] ${d}`);
       if (String(d).includes('servidor em')) resolve();
@@ -217,7 +218,7 @@ async function main() {
     // ---------------------------------------------------------------- reconexão
     log('Reconexão');
     await bia.context.setOffline(true);
-    await bia.page.getByText(/reconectando/i).waitFor({ timeout: 25000 });
+    await bia.page.getByText(/reconectando/i).waitFor({ timeout: 50000 });
     check(true, 'queda de internet detectada (banner de reconexão)');
     await sleep(1500);
     await bia.context.setOffline(false);
@@ -275,7 +276,7 @@ async function main() {
     for (const p of all) await shot(p, 'zz-error').catch(() => {});
   } finally {
     await browser.close();
-    server.kill();
+    server?.kill();
   }
   console.log(failures ? `\n❌ ${failures} falha(s)` : '\n✅ E2E completo sem falhas');
   process.exit(failures ? 1 : 0);

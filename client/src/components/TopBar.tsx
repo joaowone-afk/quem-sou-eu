@@ -52,7 +52,7 @@ export function TopBar({ title }: { title?: string }) {
 
 export function ConnectionBanner() {
   const { conn, session } = useGame();
-  if (conn === 'online' || !session) return null;
+  if (conn === 'online' || conn === 'idle' || !session) return null;
   return (
     <div className="fixed inset-x-0 top-0 z-[100] bg-coral py-1.5 text-center text-sm font-bold text-white shadow-lg">
       {conn === 'offline' ? '📡 Conexão perdida — reconectando…' : '🔄 Reconectando…'}

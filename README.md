@@ -3,7 +3,7 @@
 Jogo de festa **multiplayer online e em tempo real** para celulares. Uma pessoa cria a sala (HOST), compartilha o **link** ou o **QR Code**, e cada amigo entra pelo próprio celular. Cada jogador recebe um personagem secreto, coloca o celular na testa e faz perguntas de **SIM** ou **NÃO** até descobrir quem é.
 
 - **Frontend:** React 18 + TypeScript + Tailwind CSS 4 (Vite)
-- **Backend:** Node.js + Socket.IO (servidor autoritativo: salas, turnos, cronômetros e pontuação)
+- **Backend:** servidor autoritativo em TypeScript com WebSocket (salas, turnos, cronômetros e pontuação), que roda em **Cloudflare Workers + Durable Objects** (grátis, sem cartão) ou em **Node.js**
 - **Banco:** 335 personagens em JSON (12 categorias) + PostgreSQL/Supabase **opcional** para o histórico de partidas
 - **Áudio:** Web Audio API (sem arquivos externos)
 
@@ -58,38 +58,48 @@ Com `npm run dev` rodando, o Vite já escuta na rede. Descubra o IP do computado
 
 ## 3. Deploy (site público)
 
-O jogo precisa de um servidor com **WebSocket** sempre ligado. A forma mais simples é **um único serviço** que entrega o site e o WebSocket pelo mesmo domínio.
+### Opção A — Cloudflare Workers (recomendada: grátis e **sem cartão de crédito**)
 
-### Opção A — Render (recomendada, tem plano gratuito)
+Cada sala vira um *Durable Object* (um "mini-servidor" por sala) e o site é servido pela própria Cloudflare. O plano grátis cobre com folga o uso de festas e grupos de amigos.
 
-1. Envie este projeto para um repositório no GitHub.
-2. No [Render](https://render.com): **New → Blueprint** → escolha o repositório. O arquivo `render.yaml` já configura tudo.
-   - Ou manualmente: **New → Web Service**, Build `npm ci && npm run build`, Start `npm start`, Health check `/health`.
-3. Pronto: o jogo fica em `https://seu-servico.onrender.com`.
+**Pelo painel (dá para fazer no celular):**
 
-> No plano gratuito do Render o serviço "dorme" após ~15 min sem uso; o primeiro acesso demora ~30–60 s para acordar. Salas ativas mantêm o serviço acordado. Para eventos, use um plano pago ou outra opção abaixo.
+1. Crie uma conta grátis em https://dash.cloudflare.com/sign-up e confirme o e-mail.
+2. No painel: **Compute (Workers) → Workers & Pages → Create → Import a repository**.
+3. Conecte o GitHub e escolha este repositório.
+4. Configure:
+   - **Build command:** `npm ci && npm run build -w client`
+   - **Deploy command:** `npx wrangler deploy`
+5. **Deploy.** O endereço fica `https://quem-sou-eu.SEU-SUBDOMINIO.workers.dev`. Cada `git push` publica de novo automaticamente.
 
-### Opção B — Railway / Fly.io / qualquer VPS (Docker)
+**Pela linha de comando:**
+
+```bash
+npx wrangler login     # ou defina CLOUDFLARE_API_TOKEN
+npm run build -w client
+npm run deploy:cf
+```
+
+Toda a configuração está em [`wrangler.toml`](wrangler.toml). Para testar localmente no mesmo motor da Cloudflare: `npm run dev:cf` (http://localhost:8787).
+
+### Opção B — Render (pede cartão para verificação)
+
+No [Render](https://render.com): **New → Web Service**, Build `npm ci && npm run build`, Start `npm start`, Instance Type **Free**, Health check `/health`. (Ou **New → Blueprint** com o `render.yaml`.) O Render pede um cartão para verificar a conta, mesmo no plano grátis.
+
+### Opção C — Railway / Fly.io / qualquer VPS (Docker)
 
 ```bash
 docker build -t quem-sou-eu .
 docker run -p 3001:3001 -e PORT=3001 quem-sou-eu
 ```
 
-- **Railway:** New Project → Deploy from GitHub; ele detecta o `Dockerfile`.
-- **Fly.io:** `fly launch` (usa o `Dockerfile`), porta interna 3001.
+### Opção D — Frontend na Vercel + backend separado
 
-### Opção C — Frontend na Vercel + backend separado
-
-1. Faça o deploy do backend (Opção A ou B) e anote a URL, ex.: `https://quem-sou-eu-api.onrender.com`.
-2. Na Vercel: **Add New Project** → repositório → **Root Directory = `client`** (deixe marcado "Include source files outside of the Root Directory").
-3. Variáveis de ambiente na Vercel:
-   - `VITE_SERVER_URL=https://quem-sou-eu-api.onrender.com`
-4. No backend, defina `CLIENT_ORIGIN=https://seu-projeto.vercel.app` (CORS).
+Faça o deploy do backend (A, B ou C), e na Vercel use **Root Directory = `client`** com `VITE_SERVER_URL=https://endereco-do-backend`. No backend Node, defina `CLIENT_ORIGIN=https://seu-projeto.vercel.app`.
 
 ### Histórico com Supabase / PostgreSQL (opcional)
 
-Defina `DATABASE_URL` no backend (Supabase: *Project Settings → Database → Connection string → URI*). A tabela `matches` é criada automaticamente e cada partida finalizada é gravada com a classificação completa. Sem `DATABASE_URL` o jogo funciona normalmente; as salas vivem na memória do servidor, que é o adequado para tempo real.
+Somente no servidor Node: defina `DATABASE_URL` (Supabase: *Project Settings → Database → Connection string → URI*). A tabela `matches` é criada automaticamente e cada partida finalizada é gravada com a classificação completa. Sem `DATABASE_URL` o jogo funciona normalmente; as salas vivem na memória do servidor, que é o adequado para tempo real.
 
 Todas as variáveis estão documentadas em [`.env.example`](.env.example).
 
@@ -121,7 +131,7 @@ Todas as variáveis estão documentadas em [`.env.example`](.env.example).
 
 ```
  Celular A ─┐                         ┌──────────────────────────────┐
- Celular B ─┼── Socket.IO (wss) ───▶ │  Node.js (server/src)         │
+ Celular B ─┼── WebSocket (wss) ───▶ │  Cloudflare DO ou Node.js     │
  Celular C ─┘   estado personalizado  │  Room: fases, turnos, timers  │──▶ PostgreSQL (opcional)
                 por jogador           │  viewFor(jogador)             │
                                       └──────────────────────────────┘
@@ -133,7 +143,7 @@ Todas as variáveis estão documentadas em [`.env.example`](.env.example).
   - **nunca** é enviado ao próprio dispositivo, exceto durante a revelação autorizada (etapa `reveal` do turno dele), depois que ele acerta e no fim de jogo;
   - é enviado aos outros apenas na apresentação de 10 s, durante o turno daquele jogador (se a regra "mostrar o personagem da vez" estiver ativa), depois que ele acerta e no fim.
   - Não depende de CSS/JS para esconder: o dado simplesmente não chega ao aparelho. Os testes conferem isso em todos os estados recebidos.
-- **Sessão e reconexão:** ao entrar, cada jogador recebe `playerId` + `token` secreto (salvos no `localStorage`). Se a internet cair, o Socket.IO reconecta sozinho e o cliente chama `room:resume`; o servidor devolve o estado atual (inclusive no meio de uma revelação). Recarregar a página também retoma a sessão. Se a mesma sessão abrir em outra aba, a anterior é desconectada.
+- **Sessão e reconexão:** ao entrar, cada jogador recebe `playerId` + `token` secreto (salvos no `localStorage`). Se a internet cair, o cliente reconecta sozinho (com ping/pong para detectar quedas silenciosas) e chama `room:resume`; o servidor devolve o estado atual (inclusive no meio de uma revelação). Recarregar a página também retoma a sessão. Se a mesma sessão abrir em outra aba, a anterior é desconectada.
 
 ## 6. Banco de personagens
 
@@ -153,8 +163,10 @@ Arquivo: [`server/data/characters.json`](server/data/characters.json): **335 per
 ## 7. Testes
 
 ```bash
-npm test             # integração do servidor: vários clientes Socket.IO reais (cronômetros acelerados)
+npm test             # integração do servidor: vários clientes WebSocket reais (cronômetros acelerados)
 npm run build && npm run test:e2e   # ponta a ponta: 3 navegadores (Pixel 7, iPhone 13, iPhone SE) jogando uma partida
+# o mesmo teste no motor da Cloudflare:
+npx wrangler dev --var TIME_SCALE:0.5 &  E2E_BASE=http://127.0.0.1:8787 npm run test:e2e
 ```
 
 O que é verificado automaticamente:
@@ -183,26 +195,30 @@ quem-sou-eu/
 ├── shared/protocol.ts          # tipos e eventos compartilhados cliente ↔ servidor
 ├── server/
 │   ├── data/characters.json    # banco de personagens (editável)
-│   ├── src/index.ts            # inicialização (porta, banco)
-│   ├── src/app.ts              # Socket.IO, handlers, HTTP estático, /health
+│   ├── src/index.ts            # inicialização do servidor Node (porta, banco)
+│   ├── src/app.ts              # servidor Node: HTTP estático, /api/rooms, WebSocket /ws/CODIGO
+│   ├── src/worker.ts           # versão Cloudflare Workers + Durable Objects
+│   ├── src/hub.ts              # conexões de uma sala ↔ regras (usado pelos dois servidores)
 │   ├── src/room.ts             # regras do jogo, fases, turnos, timers, visão por jogador
 │   ├── src/characters.ts       # carregamento e sorteio dos personagens
 │   ├── src/db.ts               # histórico opcional em PostgreSQL/Supabase
 │   └── test/game.test.ts       # testes de integração multi-cliente
 ├── client/
-│   ├── src/lib/game.tsx        # conexão, sessão, reconexão, ações (anti-clique duplo)
+│   ├── src/lib/conn.ts         # WebSocket com reconexão automática e ping/pong
+│   ├── src/lib/game.tsx        # sessão, retomada, ações (anti-clique duplo)
 │   ├── src/lib/clock.ts        # sincronização de relógio com o servidor
 │   ├── src/lib/audio.ts        # efeitos sonoros (Web Audio API)
 │   ├── src/lib/device.ts       # orientação, tela cheia, wake lock, vibração
 │   ├── src/components/Stage.tsx# palco horizontal (com rotação automática)
 │   └── src/screens/            # Home, Lobby, Intro (prepare/apresentação), Turn, Finished
 ├── scripts/e2e.cjs             # teste ponta a ponta com 3 navegadores
-├── Dockerfile · render.yaml · client/vercel.json · .env.example
+├── wrangler.toml · Dockerfile · render.yaml · client/vercel.json · .env.example
 ```
 
 ## 9. Limitações conhecidas
 
 - **iPhone no modo silencioso:** o iOS silencia o Web Audio quando a chave lateral está no silencioso. Os bipes voltam ao desativar o modo silencioso.
 - **Travar orientação:** só o Chrome/Android em tela cheia permite travar em paisagem. Nos demais navegadores usamos a rotação via CSS e a orientação "Vire o celular de lado".
-- **Salas em memória:** se o servidor reiniciar (novo deploy), as salas em andamento se perdem. Os jogadores voltam ao menu com um aviso. Para escalar para vários servidores seria necessário o adapter Redis do Socket.IO e salas persistidas; para festas e grupos de amigos, um único servidor atende tranquilamente centenas de salas.
+- **Salas em memória:** se o servidor reiniciar (novo deploy), as salas em andamento se perdem e os jogadores voltam ao menu com um aviso. Na Cloudflare, uma sala sem ninguém conectado é desligada após alguns segundos (e a partida dela termina).
+- **Limites do plano grátis da Cloudflare:** 100 mil requisições e ~13 mil GB·s de Durable Objects por dia — sobra para dezenas de partidas por dia. Se o limite estourar, o jogo para até o dia seguinte (00:00 UTC); não há cobrança.
 - A validação do "ACERTEI" é feita pelos próprios jogadores (como no jogo presencial), conforme especificado.

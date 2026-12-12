@@ -5,7 +5,7 @@ import { useGame } from '../lib/game';
 import { LIMITS } from '../../../shared/protocol';
 
 export function Home() {
-  const { create, join, busy, conn } = useGame();
+  const { create, join, busy } = useGame();
   const urlCode = new URLSearchParams(location.search).get('sala')?.toUpperCase() ?? '';
   const [name, setName] = useState(() => localStorage.getItem('qse:name') ?? '');
   const [code, setCode] = useState(urlCode);
@@ -70,7 +70,7 @@ export function Home() {
 
           {mode === 'menu' ? (
             <div className="grid gap-3">
-              <Button size="lg" variant="pink" onClick={onCreate} loading={busy['room:create']} disabled={conn !== 'online'}>
+              <Button size="lg" variant="pink" onClick={onCreate} loading={busy.create}>
                 🎉 Criar partida
               </Button>
               <Button size="lg" variant="cyan" onClick={() => setMode('join')}>
@@ -98,7 +98,7 @@ export function Home() {
                   onKeyDown={(e) => e.key === 'Enter' && onJoin()}
                 />
               </label>
-              <Button size="lg" variant="cyan" onClick={onJoin} loading={busy['room:join']} disabled={conn !== 'online'}>
+              <Button size="lg" variant="cyan" onClick={onJoin} loading={busy.join}>
                 Entrar na sala
               </Button>
               <Button size="sm" variant="ghost" onClick={() => setMode('menu')}>
@@ -107,7 +107,6 @@ export function Home() {
             </div>
           )}
           {err && <p className="text-center font-bold text-coral">{err}</p>}
-          {conn !== 'online' && <p className="text-center text-sm text-white/60">Conectando ao servidor…</p>}
         </Card>
 
         <details className="rounded-2xl bg-white/5 px-4 py-3 text-sm text-white/80">

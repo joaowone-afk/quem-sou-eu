@@ -11,7 +11,8 @@ export default defineConfig({
     // Em desenvolvimento o Vite repassa o WebSocket para o backend,
     // assim celulares na mesma rede Wi-Fi conseguem jogar usando o IP da máquina.
     proxy: {
-      '/socket.io': { target: backend, ws: true, changeOrigin: true },
+      '/ws': { target: backend, ws: true, changeOrigin: true },
+      '/api': { target: backend, changeOrigin: true },
       '/health': { target: backend },
     },
   },

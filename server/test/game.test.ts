@@ -1,13 +1,13 @@
 /**
- * Testes de integração: servidor real + vários clientes Socket.IO reais.
+ * Testes de integração: servidor real + vários clientes WebSocket reais.
  * Executar com TIME_SCALE pequeno (npm test) para acelerar os cronômetros.
  */
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import type { AddressInfo } from 'node:net';
-import { io as connect, type Socket } from 'socket.io-client';
+import { WebSocket } from 'ws';
 import { createGameServer } from '../src/app.js';
-import type { Ack, RoomView, SessionInfo } from '../../shared/protocol.js';
+import type { Ack, RoomView, SessionInfo, WireOut } from '../../shared/protocol.js';
 
 const SCALE = Number(process.env.TIME_SCALE || 1);
 let server: ReturnType<typeof createGameServer>;
@@ -26,24 +26,51 @@ after(async () => {
 });
 
 class Client {
-  socket: Socket;
+  ws: WebSocket | null = null;
+  code = '';
   state: RoomView | null = null;
   history: RoomView[] = [];
   session: SessionInfo | null = null;
   kicked = false;
+  private seq = 0;
+  private waiting = new Map<number, (a: Ack) => void>();
   constructor(public label: string) {
-    this.socket = connect(url, { transports: ['websocket'], forceNew: true });
     openClients.add(this);
-    this.socket.on('state', (s: RoomView) => {
-      this.state = s;
-      this.history.push(s);
-    });
-    this.socket.on('kicked', () => (this.kicked = true));
   }
-  emit<T = unknown>(ev: string, payload?: unknown): Promise<Ack<T>> {
+  /** Abre o WebSocket da sala (como o navegador faz em /ws/CODIGO). */
+  private async connect(code: string) {
+    code = code.toUpperCase();
+    if (this.ws && this.code === code && this.ws.readyState === WebSocket.OPEN) return;
+    this.ws?.close();
+    this.code = code;
+    const ws = new WebSocket(`${url.replace('http', 'ws')}/ws/${code}`);
+    this.ws = ws;
+    ws.on('message', (d) => {
+      const m = JSON.parse(String(d)) as WireOut;
+      if ('a' in m) this.waiting.get(m.a)?.(m.r);
+      else if (m.e === 'state') {
+        this.state = m.p;
+        this.history.push(m.p);
+      } else if (m.e === 'kicked') this.kicked = true;
+    });
+    await new Promise<void>((res, rej) => {
+      ws.once('open', () => res());
+      ws.once('error', rej);
+    });
+  }
+  async emit<T = unknown>(ev: string, payload?: unknown): Promise<Ack<T>> {
+    const p = payload as { code?: string } | undefined;
+    if (ev === 'room:create') {
+      const r = await fetch(`${url}/api/rooms`, { method: 'POST' });
+      await this.connect(((await r.json()) as { code: string }).code);
+    } else if ((ev === 'room:join' || ev === 'room:resume') && p?.code) {
+      await this.connect(p.code);
+    }
+    if (!this.ws) throw new Error('sem conexão');
+    const i = ++this.seq;
     return new Promise((resolve) => {
-      if (payload === undefined) this.socket.emit(ev, resolve);
-      else this.socket.emit(ev, payload, resolve);
+      this.waiting.set(i, resolve as (a: Ack) => void);
+      this.ws!.send(JSON.stringify({ i, e: ev, p: payload }));
     });
   }
   async until(pred: (s: RoomView) => boolean, timeout = 4000): Promise<RoomView> {
@@ -55,7 +82,7 @@ class Client {
     throw new Error(`${this.label}: condição não atingida. Estado: ${JSON.stringify(this.state?.phase)} ${JSON.stringify(this.state?.turn)}`);
   }
   close() {
-    this.socket.close();
+    this.ws?.close();
   }
 }
 

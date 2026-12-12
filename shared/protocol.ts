@@ -107,32 +107,43 @@ export interface SessionInfo {
   token: string;
 }
 
-export interface ClientToServer {
-  'time:sync': (t0: number, ack: (serverNow: number) => void) => void;
-  'room:create': (p: { name: string }, ack: (a: Ack<SessionInfo>) => void) => void;
-  'room:join': (p: { code: string; name: string }, ack: (a: Ack<SessionInfo>) => void) => void;
-  'room:resume': (p: SessionInfo, ack: (a: Ack<SessionInfo>) => void) => void;
-  'room:leave': (ack: (a: Ack) => void) => void;
-  'host:rename': (p: { playerId: string; name: string }, ack: (a: Ack) => void) => void;
-  'host:kick': (p: { playerId: string }, ack: (a: Ack) => void) => void;
-  'host:reorder': (p: { order: string[] }, ack: (a: Ack) => void) => void;
-  'host:shuffle': (ack: (a: Ack) => void) => void;
-  'host:settings': (p: Partial<Settings>, ack: (a: Ack) => void) => void;
-  'host:start': (ack: (a: Ack) => void) => void;
-  'host:playAgain': (ack: (a: Ack) => void) => void;
-  'host:transfer': (p: { playerId: string }, ack: (a: Ack) => void) => void;
-  'turn:reveal': (ack: (a: Ack) => void) => void;
-  'turn:check': (ack: (a: Ack) => void) => void;
-  'turn:ask': (ack: (a: Ack) => void) => void;
-  'turn:answer': (p: { questionId: string; answer: Answer }, ack: (a: Ack) => void) => void;
-  'turn:guessed': (ack: (a: Ack) => void) => void;
+/** Eventos cliente → servidor e seus dados. A sala é escolhida pela URL do WebSocket (/ws/CODIGO). */
+export interface ClientEvents {
+  'time:sync': number;
+  'room:create': { name: string };
+  'room:join': { name: string };
+  'room:resume': { playerId: string; token: string };
+  'room:leave': undefined;
+  'host:rename': { playerId: string; name: string };
+  'host:kick': { playerId: string };
+  'host:reorder': { order: string[] };
+  'host:shuffle': undefined;
+  'host:settings': Partial<Settings>;
+  'host:start': undefined;
+  'host:playAgain': undefined;
+  'host:transfer': { playerId: string };
+  'turn:reveal': undefined;
+  'turn:check': undefined;
+  'turn:ask': undefined;
+  'turn:answer': { questionId: string; answer: Answer };
+  'turn:guessed': undefined;
+}
+export type ClientEvent = keyof ClientEvents;
+
+/** Mensagem enviada pelo cliente. `i` presente = espera resposta (ack). */
+export interface WireIn {
+  i?: number;
+  e: ClientEvent | 'ping';
+  p?: unknown;
 }
 
-export interface ServerToClient {
-  state: (v: RoomView) => void;
-  kicked: (reason: string) => void;
-  'session:replaced': () => void;
-}
+/** Mensagens enviadas pelo servidor. */
+export type WireOut =
+  | { a: number; r: Ack }
+  | { e: 'state'; p: RoomView }
+  | { e: 'kicked'; p: string }
+  | { e: 'session:replaced' }
+  | { e: 'pong' };
 
 export const DURATIONS = {
   prepare: 5_000,

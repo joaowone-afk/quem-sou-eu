@@ -1,14 +1,10 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { io, type Socket } from 'socket.io-client';
-import type { Ack, ClientToServer, RoomView, ServerToClient, SessionInfo } from '../../../shared/protocol';
+import type { Ack, ClientEvent, RoomView, SessionInfo } from '../../../shared/protocol';
 import { syncClock } from './clock';
+import { RoomConn, apiUrl, type ConnStatus } from './conn';
 
-type GameSocket = Socket<ServerToClient, ClientToServer>;
+export type { ConnStatus };
 const SESSION_KEY = 'qse:session';
-
-const SERVER_URL = import.meta.env.VITE_SERVER_URL || undefined; // mesmo domínio por padrão
-
-export type ConnStatus = 'connecting' | 'online' | 'offline';
 
 interface GameCtx {
   state: RoomView | null;
@@ -20,7 +16,7 @@ interface GameCtx {
   showToast: (msg: string) => void;
   clearNotice: () => void;
   /** Envia uma ação ao servidor com proteção contra clique duplo. */
-  act: <T = unknown>(event: keyof ClientToServer, payload?: unknown) => Promise<Ack<T>>;
+  act: <T = unknown>(event: ClientEvent, payload?: unknown) => Promise<Ack<T>>;
   create: (name: string) => Promise<boolean>;
   join: (code: string, name: string) => Promise<boolean>;
   leave: () => Promise<void>;
@@ -39,7 +35,7 @@ function loadSession(): SessionInfo | null {
 
 export function GameProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<RoomView | null>(null);
-  const [conn, setConn] = useState<ConnStatus>('connecting');
+  const [conn, setConn] = useState<ConnStatus>('idle');
   const [session, setSessionState] = useState<SessionInfo | null>(loadSession);
   const [busy, setBusy] = useState<Record<string, boolean>>({});
   const [toast, setToast] = useState<string | null>(null);
@@ -47,18 +43,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
   const sessionRef = useRef(session);
   const busyRef = useRef<Record<string, boolean>>({});
   const toastTimer = useRef<number>();
-
-  const socket = useMemo<GameSocket>(
-    () =>
-      io(SERVER_URL, {
-        transports: ['websocket', 'polling'],
-        reconnection: true,
-        reconnectionDelay: 500,
-        reconnectionDelayMax: 3000,
-        timeout: 8000,
-      }),
-    [],
-  );
+  const resumeRef = useRef<() => void>(() => {});
 
   const setSession = useCallback((s: SessionInfo | null) => {
     sessionRef.current = s;
@@ -67,84 +52,57 @@ export function GameProvider({ children }: { children: ReactNode }) {
     else localStorage.removeItem(SESSION_KEY);
   }, []);
 
+  const socket = useMemo(
+    () =>
+      new RoomConn({
+        open: () => resumeRef.current(),
+        status: setConn,
+        state: (v) => setState(v),
+        kicked: (reason) => {
+          sessionRef.current = null;
+          localStorage.removeItem(SESSION_KEY);
+          setSessionState(null);
+          setState(null);
+          setNotice(reason);
+        },
+        replaced: () => setNotice('Sua sessão foi aberta em outra aba ou aparelho.'),
+      }),
+    [],
+  );
+
   const showToast = useCallback((msg: string) => {
     setToast(msg);
     window.clearTimeout(toastTimer.current);
     toastTimer.current = window.setTimeout(() => setToast(null), 3200);
   }, []);
 
-  const emit = useCallback(
-    <T,>(event: keyof ClientToServer, payload?: unknown) =>
-      new Promise<Ack<T>>((resolve) => {
-        if (!socket.connected) {
-          resolve({ ok: false, error: 'Sem conexão. Tentando reconectar…' });
-          return;
-        }
-        const done = (a: Ack<T>) => resolve(a);
-        const s = socket.timeout(8000) as unknown as {
-          emit: (ev: string, ...args: unknown[]) => void;
-        };
-        const cb = (err: unknown, a: Ack<T>) => done(err ? { ok: false, error: 'O servidor não respondeu.' } : a);
-        if (payload === undefined) s.emit(event, cb);
-        else s.emit(event, payload, cb);
-      }),
-    [socket],
-  );
-
-  // Conexão, reconexão automática e retomada da sessão
-  useEffect(() => {
-    const resume = async () => {
-      void syncClock(socket);
-      const s = sessionRef.current;
-      if (!s) return;
-      const r = await emit<SessionInfo>('room:resume', s);
-      if (!r.ok) {
+  // Ao (re)conectar: sincroniza relógio e retoma a sessão salva
+  resumeRef.current = () => {
+    void syncClock(socket);
+    const s = sessionRef.current;
+    if (!s) return;
+    void socket.emit<SessionInfo>('room:resume', { playerId: s.playerId, token: s.token }).then((r) => {
+      if (!r.ok && r.error === 'SESSION_EXPIRED') {
         setSession(null);
         setState(null);
-        if (r.error === 'SESSION_EXPIRED') setNotice('A sala em que você estava não existe mais.');
+        socket.close();
+        setNotice('A sala em que você estava não existe mais.');
       }
-    };
-    const onConnect = () => {
-      setConn('online');
-      void resume();
-    };
-    const onDisconnect = () => setConn('offline');
-    socket.on('connect', onConnect);
-    socket.on('disconnect', onDisconnect);
-    const onReconnecting = () => setConn('connecting');
-    socket.io.on('reconnect_attempt', onReconnecting);
-    socket.on('state', (v) => setState(v));
-    socket.on('kicked', (reason) => {
-      setSession(null);
-      setState(null);
-      setNotice(reason);
     });
-    socket.on('session:replaced', () => {
-      setNotice('Sua sessão foi aberta em outra aba ou aparelho.');
-    });
-    if (socket.connected) onConnect();
+  };
 
-    // Volta do segundo plano (celular bloqueado): força reconexão imediata
-    const onVisible = () => {
-      if (document.visibilityState === 'visible' && !socket.connected) socket.connect();
-    };
-    document.addEventListener('visibilitychange', onVisible);
-    window.addEventListener('online', onVisible);
-    return () => {
-      socket.removeAllListeners();
-      socket.io.off('reconnect_attempt', onReconnecting);
-      document.removeEventListener('visibilitychange', onVisible);
-      window.removeEventListener('online', onVisible);
-    };
-  }, [socket, emit, setSession]);
+  // Sessão salva (ex.: recarregou a página) → conecta à sala dela
+  useEffect(() => {
+    if (session) void socket.connect(session.code);
+  }, [session, socket]);
 
   const act = useCallback(
-    async <T,>(event: keyof ClientToServer, payload?: unknown): Promise<Ack<T>> => {
+    async <T,>(event: ClientEvent, payload?: unknown): Promise<Ack<T>> => {
       if (busyRef.current[event]) return { ok: false, error: 'BUSY' };
       busyRef.current = { ...busyRef.current, [event]: true };
       setBusy(busyRef.current);
       try {
-        const r = await emit<T>(event, payload);
+        const r = await socket.emit<T>(event, payload);
         if (!r.ok && r.error && r.error !== 'BUSY') showToast(r.error);
         return r;
       } finally {
@@ -152,35 +110,74 @@ export function GameProvider({ children }: { children: ReactNode }) {
         setBusy(busyRef.current);
       }
     },
-    [emit, showToast],
+    [socket, showToast],
+  );
+
+  /** Abre a conexão com a sala e executa a entrada (criar ou entrar). */
+  const enter = useCallback(
+    async (code: string, event: 'room:create' | 'room:join', name: string) => {
+      const opened = await socket.connect(code);
+      if (!opened) {
+        socket.close();
+        showToast('Não foi possível conectar ao servidor. Verifique sua internet.');
+        return false;
+      }
+      const r = await act<SessionInfo>(event, { name });
+      if (r.ok && r.data) {
+        setSession(r.data);
+        return true;
+      }
+      socket.close();
+      return false;
+    },
+    [socket, act, setSession, showToast],
   );
 
   const create = useCallback(
     async (name: string) => {
-      const r = await act<SessionInfo>('room:create', { name });
-      if (r.ok && r.data) setSession(r.data);
-      return r.ok;
+      if (busyRef.current.create) return false;
+      busyRef.current = { ...busyRef.current, create: true };
+      setBusy(busyRef.current);
+      try {
+        const res = await fetch(apiUrl('/api/rooms'), { method: 'POST' }).catch(() => null);
+        if (!res?.ok) {
+          showToast('Não foi possível criar a sala. Verifique sua internet.');
+          return false;
+        }
+        const { code } = (await res.json()) as { code: string };
+        return await enter(code, 'room:create', name);
+      } finally {
+        busyRef.current = { ...busyRef.current, create: false };
+        setBusy(busyRef.current);
+      }
     },
-    [act, setSession],
+    [enter, showToast],
   );
 
   const join = useCallback(
     async (code: string, name: string) => {
-      const r = await act<SessionInfo>('room:join', { code, name });
-      if (r.ok && r.data) setSession(r.data);
-      return r.ok;
+      if (busyRef.current.join) return false;
+      busyRef.current = { ...busyRef.current, join: true };
+      setBusy(busyRef.current);
+      try {
+        return await enter(code.toUpperCase(), 'room:join', name);
+      } finally {
+        busyRef.current = { ...busyRef.current, join: false };
+        setBusy(busyRef.current);
+      }
     },
-    [act, setSession],
+    [enter],
   );
 
   const leave = useCallback(async () => {
-    await emit('room:leave');
+    await socket.emit('room:leave');
+    socket.close();
     setSession(null);
     setState(null);
     const url = new URL(location.href);
     url.searchParams.delete('sala');
     history.replaceState(null, '', url);
-  }, [emit, setSession]);
+  }, [socket, setSession]);
 
   const value: GameCtx = {
     state: session ? state : null,

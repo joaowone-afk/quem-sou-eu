@@ -8,7 +8,16 @@
     "skipLibCheck": true,
     "noEmit": true,
     "allowImportingTsExtensions": false,
-    "types": ["node"]
+    "types": [
+      "node"
+    ]
   },
-  "include": ["src", "test", "../shared"]
+  "include": [
+    "src",
+    "test",
+    "../shared"
+  ],
+  "exclude": [
+    "src/worker.ts"
+  ]
 }

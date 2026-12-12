@@ -1,4 +1,4 @@
-import type { Socket } from 'socket.io-client';
+import type { RoomConn } from './conn';
 
 /**
  * Sincronização de relógio com o servidor (estilo NTP simplificado).
@@ -10,22 +10,16 @@ let bestRtt = Infinity;
 
 export const serverNow = () => Date.now() + offset;
 
-export async function syncClock(socket: Socket, samples = 5) {
+export async function syncClock(conn: RoomConn, samples = 5) {
   bestRtt = Infinity;
   for (let i = 0; i < samples; i++) {
-    await new Promise<void>((resolve) => {
-      const t0 = Date.now();
-      const timer = setTimeout(resolve, 2000);
-      socket.emit('time:sync', t0, (server: number) => {
-        clearTimeout(timer);
-        const t1 = Date.now();
-        const rtt = t1 - t0;
-        if (rtt < bestRtt) {
-          bestRtt = rtt;
-          offset = server - (t0 + rtt / 2);
-        }
-        resolve();
-      });
-    });
+    const t0 = Date.now();
+    const r = await conn.emit<number>('time:sync', t0, 2000);
+    if (!r.ok || typeof r.data !== 'number') continue;
+    const rtt = Date.now() - t0;
+    if (rtt < bestRtt) {
+      bestRtt = rtt;
+      offset = r.data - (t0 + rtt / 2);
+    }
   }
 }

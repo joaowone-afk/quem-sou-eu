@@ -1,4 +1,3 @@
-import { randomBytes, randomUUID } from 'node:crypto';
 import {
   DURATIONS,
   LIMITS,
@@ -13,9 +12,28 @@ import {
 } from '../../shared/protocol.js';
 import { CharacterBank, shuffle } from './characters.js';
 
+// Web Crypto: disponível no Node 20+ e no Cloudflare Workers
+const randomUUID = () => crypto.randomUUID();
+const randomToken = () => {
+  const b = new Uint8Array(24);
+  crypto.getRandomValues(b);
+  return [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
+};
+type Timer = ReturnType<typeof setTimeout>;
+const unref = (t: Timer) => (t as unknown as { unref?: () => void }).unref?.();
+
 /** Multiplicador de tempo (apenas para testes automatizados). */
-const TIME_SCALE = Number(process.env.TIME_SCALE || 1);
-const HOST_GRACE_MS = Number(process.env.HOST_GRACE_MS || 30_000);
+const env = (k: string) => (typeof process !== 'undefined' ? process.env?.[k] : undefined);
+let TIME_SCALE = Number(env('TIME_SCALE') || 1);
+let HOST_GRACE_MS = Number(env('HOST_GRACE_MS') || 30_000);
+
+/** Ajustes de tempo vindos de variáveis do Worker (apenas para testes automatizados). */
+export function configureTiming(opts: { timeScale?: unknown; hostGraceMs?: unknown }) {
+  const ts = Number(opts.timeScale);
+  const hg = Number(opts.hostGraceMs);
+  if (ts > 0) TIME_SCALE = ts;
+  if (hg > 0) HOST_GRACE_MS = hg;
+}
 const ASK_DEBOUNCE_MS = 800;
 
 export const dur = (ms: number) => Math.max(1, Math.round(ms * TIME_SCALE));
@@ -79,8 +97,8 @@ export class Room {
   emptySince: number | null = null;
 
   private usedCharacters = new Set<string>();
-  private timer: NodeJS.Timeout | null = null;
-  private hostTimer: NodeJS.Timeout | null = null;
+  private timer: Timer | null = null;
+  private hostTimer: Timer | null = null;
   private turnCounter = 0;
 
   constructor(
@@ -111,7 +129,7 @@ export class Room {
     }
     const p: Player = {
       id: randomUUID(),
-      token: randomBytes(24).toString('hex'),
+      token: randomToken(),
       name,
       socketId: null,
       connected: false,
@@ -165,7 +183,7 @@ export class Room {
       this.hostAwaySince = Date.now();
       this.clearHostTimer();
       this.hostTimer = setTimeout(() => this.transferHostIfAway(), HOST_GRACE_MS);
-      this.hostTimer.unref?.();
+      unref(this.hostTimer);
     }
     if (![...this.players.values()].some((x) => x.connected)) this.emptySince = Date.now();
     this.touch();
@@ -535,7 +553,7 @@ export class Room {
       this.timer = null;
       fn();
     }, ms);
-    this.timer.unref?.();
+    unref(this.timer);
   }
 
   private clearTimer() {

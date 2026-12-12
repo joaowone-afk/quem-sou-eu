@@ -2,18 +2,27 @@
   "name": "quem-sou-eu",
   "private": true,
   "version": "1.0.0",
-  "description": "QUEM SOU EU? — jogo multiplayer online de adivinhação para celulares",
-  "workspaces": ["server", "client"],
+  "description": "QUEM SOU EU? \u2014 jogo multiplayer online de adivinha\u00e7\u00e3o para celulares",
+  "workspaces": [
+    "server",
+    "client"
+  ],
   "scripts": {
     "dev": "concurrently -k -n server,client -c magenta,cyan \"npm run dev -w server\" \"npm run dev -w client\"",
     "build": "npm run build -w client && npm run build -w server",
     "start": "npm run start -w server",
     "typecheck": "npm run typecheck -w server && npm run typecheck -w client",
     "test": "npm run test -w server",
-    "test:e2e": "node scripts/e2e.cjs"
+    "test:e2e": "node scripts/e2e.cjs",
+    "dev:cf": "npm run build -w client && wrangler dev",
+    "deploy:cf": "wrangler deploy"
   },
   "devDependencies": {
-    "concurrently": "^9.1.0"
+    "@cloudflare/workers-types": "^5.20261210.1",
+    "concurrently": "^9.1.0",
+    "wrangler": "^4.173.1"
   },
-  "engines": { "node": ">=20" }
+  "engines": {
+    "node": ">=20"
+  }
 }

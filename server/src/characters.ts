@@ -1,24 +1,15 @@
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
-import path from 'node:path';
 import type { CategoryInfo, Character } from '../../shared/protocol.js';
 
-interface RawCategory {
-  id: string;
-  name: string;
-  emoji?: string;
-  items: string[];
+export interface RawBank {
+  categories: { id: string; name: string; emoji?: string; items: string[] }[];
 }
 
-const here = path.dirname(fileURLToPath(import.meta.url));
-const DEFAULT_FILE = path.resolve(here, '../data/characters.json');
-
+/** Banco de personagens. Recebe o JSON já carregado (Node lê do disco; o Worker importa o arquivo). */
 export class CharacterBank {
   readonly categories: CategoryInfo[];
   private byCategory = new Map<string, Character[]>();
 
-  constructor(file = process.env.CHARACTERS_FILE || DEFAULT_FILE) {
-    const raw = JSON.parse(readFileSync(file, 'utf8')) as { categories: RawCategory[] };
+  constructor(raw: RawBank) {
     const seen = new Set<string>();
     this.categories = [];
     for (const c of raw.categories) {
@@ -74,4 +65,11 @@ export function shuffle<T>(arr: T[]): T[] {
 
 function normalize(s: string) {
   return s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
+}
+
+export const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // sem 0/O/1/I
+export function randomCode(len = 5) {
+  const b = new Uint32Array(len);
+  crypto.getRandomValues(b);
+  return [...b].map((x) => CODE_ALPHABET[x % CODE_ALPHABET.length]).join('');
 }
