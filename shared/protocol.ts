@@ -7,7 +7,7 @@ export type Phase = 'lobby' | 'prepare' | 'showcase' | 'turn' | 'finished';
 
 /**
  * Etapas de um turno:
- * - intro:     "É A SUA VEZ!" — aguardando o jogador apertar REVELAR
+ * - intro:     "É A SUA VEZ!" — aguardando o jogador apertar REVELAR (só na 1ª rodada de cada jogador)
  * - countdown: "COLOQUE O CELULAR NA TESTA!" — 5 s
  * - reveal:    personagem visível SOMENTE para o próprio jogador — 5 s
  * - play:      o jogador pergunta em voz alta e marca a resposta (SIM / NÃO), CONFERIR ou ACERTEI
@@ -61,6 +61,8 @@ export interface TurnView {
   startedAt: number;
   turnNumber: number;
   checks: number; // quantas vezes usou CONFERIR nesta vez
+  /** rodada do jogador da vez (1 = primeira vez dele, com REVELAR obrigatório) */
+  round: number;
 }
 
 export interface ResultRow {

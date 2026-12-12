@@ -237,16 +237,17 @@ async function main() {
     check(await bia.page.getByRole('button', { name: /CONFERIR/ }).isVisible(), 'VOLTAR AO JOGO mantém a vez');
     await bia.page.getByRole('button', { name: /ACERTEI/ }).click();
     await bia.page.getByRole('button', { name: /SIM, ACERTEI/ }).click();
-    await caio.page.getByText('É A SUA VEZ!').waitFor({ timeout: 4000 });
+    await caio.page.getByTestId('answer-buttons').waitFor({ timeout: 4000 });
     check(true, 'rodízio: depois da Bia (última) volta para o Caio');
     check(await host.page.getByText('BIA SOUZA ACERTOU!').isVisible(), 'comemoração de acerto nos outros celulares');
     await shot(host, '08-celebration');
 
     for (const [p, name] of [[caio, 'Caio'], [host, 'Ana']]) {
-      log(`Vez de ${name}: ACERTEI`);
-      await p.page.getByText('É A SUA VEZ!').waitFor({ timeout: 6000 });
-      await p.page.getByRole('button', { name: /REVELAR/ }).click();
-      await p.page.getByTestId('answer-buttons').waitFor({ timeout: 8000 });
+      log(`Vez de ${name} (2ª rodada): direto na pergunta, ACERTEI`);
+      await p.page.getByTestId('answer-buttons').waitFor({ timeout: 6000 });
+      check(await p.page.getByRole('button', { name: /REVELAR/ }).count() === 0, '2ª rodada: sem REVELAR obrigatório, já na tela da pergunta');
+      check(await p.page.getByText(/RODADA 2/).isVisible() && await p.page.getByTestId('check-hint').isVisible(), 'mostra "RODADA 2" e a dica do CONFERIR');
+      if (p === caio) await shot(caio, '09-round2');
       await p.page.getByRole('button', { name: /ACERTEI/ }).click();
       await p.page.getByRole('button', { name: /SIM, ACERTEI/ }).click();
     }

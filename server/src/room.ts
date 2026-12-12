@@ -56,6 +56,8 @@ export interface Player {
   turnMs: number | null;
   questions: number;
   checks: number;
+  /** quantas vezes já foi a vez dele nesta partida */
+  turnsTaken: number;
 }
 
 interface Turn {
@@ -65,6 +67,7 @@ interface Turn {
   startedAt: number;
   turnNumber: number;
   checks: number;
+  round: number;
 }
 
 export interface RoomHooks {
@@ -131,6 +134,7 @@ export class Room {
       turnMs: null,
       questions: 0,
       checks: 0,
+      turnsTaken: 0,
     };
     if (this.inGame) {
       // Entrada autorizada no meio da partida: recebe personagem exclusivo e vai para o fim da fila.
@@ -292,6 +296,7 @@ export class Room {
         turnMs: null,
         questions: 0,
         checks: 0,
+        turnsTaken: 0,
       });
       this.usedCharacters.add(chars[i].name);
     });
@@ -324,7 +329,7 @@ export class Room {
     this.results = null;
     this.lastAnswer = null;
     for (const p of this.players.values()) {
-      Object.assign(p, { character: null, finished: false, finishPosition: null, turnMs: null, questions: 0, checks: 0 });
+      Object.assign(p, { character: null, finished: false, finishPosition: null, turnMs: null, questions: 0, checks: 0, turnsTaken: 0 });
     }
     this.touch();
   }
@@ -411,13 +416,18 @@ export class Room {
     }
     this.turnCounter++;
     this.phase = 'turn';
+    const next = this.players.get(nextId)!;
+    next.turnsTaken++;
+    // Regra: só na 1ª rodada de cada jogador é obrigatório REVELAR (celular na testa).
+    // Da 2ª em diante a vez já começa na pergunta; quem esqueceu usa CONFERIR.
     this.turn = {
       playerId: nextId,
-      stage: 'intro',
+      stage: next.turnsTaken === 1 ? 'intro' : 'play',
       stageEndsAt: null,
       startedAt: Date.now(),
       turnNumber: this.turnCounter,
       checks: 0,
+      round: next.turnsTaken,
     };
   }
 
@@ -485,6 +495,7 @@ export class Room {
             startedAt: t.startedAt,
             turnNumber: t.turnNumber,
             checks: t.checks,
+            round: t.round,
           }
         : null,
       visible,

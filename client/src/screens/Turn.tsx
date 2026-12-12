@@ -79,12 +79,17 @@ function MyPlay() {
   const t = state.turn!;
   const sending = busy['turn:answer'];
 
+  // Da 2ª rodada em diante a vez começa direto aqui: avisa com vibração
+  useEffect(() => {
+    if (t.round > 1) vibrate([120, 60, 120]);
+  }, [t.turnNumber]); // eslint-disable-line react-hooks/exhaustive-deps
+
   return (
     <div className="safe-pad mx-auto flex min-h-full max-w-2xl flex-col gap-3 landscape:max-w-4xl">
       <TopBar />
       <div className="anim-pop rounded-3xl bg-gradient-to-r from-pink to-violet p-[3px]">
         <div className="rounded-[22px] bg-ink/80 px-4 py-2 text-center [@media(min-height:700px)]:py-3">
-          <div className="font-display text-lg text-yellow">⭐ É A SUA VEZ ⭐</div>
+          <div className="font-display text-lg text-yellow">⭐ É A SUA VEZ • RODADA {t.round} ⭐</div>
           <div className="font-display text-3xl leading-tight [@media(min-height:700px)]:text-4xl">{me.name}</div>
           <div className="text-sm font-bold text-white/70">
             FAÇA UMA PERGUNTA EM VOZ ALTA! <TurnClock startedAt={t.startedAt} />
@@ -102,6 +107,11 @@ function MyPlay() {
         </Button>
       </div>
       <p className="text-center text-sm font-bold text-white/60">Depois da resposta, a vez passa para o próximo jogador.</p>
+      {t.round > 1 && (
+        <p data-testid="check-hint" className="rounded-2xl bg-cyan/15 px-3 py-2 text-center text-sm font-bold text-cyan">
+          Esqueceu seu personagem? Toque em CONFERIR e coloque o celular na testa.
+        </p>
+      )}
 
       <div className="sticky bottom-0 z-20 -mx-4 mt-auto grid grid-cols-2 gap-3 bg-gradient-to-t from-ink via-ink/95 to-transparent px-4 pt-4 pb-[max(env(safe-area-inset-bottom),0.75rem)]">
         <Button size="lg" variant="cyan" loading={busy['turn:check']} onClick={() => { unlockAudio(); void act('turn:check'); }}>
@@ -173,7 +183,7 @@ function OthersTurn() {
       <TopBar />
       <LastAnswerPill last={state.lastAnswer} youId={state.youId} />
       <Card className="text-center">
-        <div className="text-sm font-bold text-white/60">VEZ DE</div>
+        <div className="text-sm font-bold text-white/60">VEZ DE • RODADA {t.round}</div>
         <div className="font-display text-4xl leading-tight text-yellow">{current?.name}</div>
         {currentChar && (
           <div className="mt-2 rounded-2xl bg-white px-3 py-2 text-ink">

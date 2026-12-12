@@ -111,8 +111,9 @@ Todas as variáveis estão documentadas em [`.env.example`](.env.example).
 | **Iniciar** | Só com ≥ 2 jogadores. Servidor sorteia personagens únicos das categorias escolhidas. | HOST |
 | **PREPARE-SE!** | 5 s com bipe a cada segundo, "Coloque o celular na testa!" em todos os celulares ao mesmo tempo. | Servidor |
 | **Apresentação** | 10 s: todos com o celular na testa; cada celular mostra **o próprio personagem** em letras gigantes para os outros lerem. Bipe por segundo; ao final, 🔔 sininho + "PODE OLHAR O CELULAR!". | Servidor |
-| **É A SUA VEZ!** | O jogador da vez toca **REVELAR** → 5 s "COLOQUE O CELULAR NA TESTA!" → nome em letras gigantes (alto contraste) por 5 s **só no celular dele**, para os outros lerem na testa → some sozinho. | Jogador da vez + servidor |
+| **É A SUA VEZ!** | **Só na 1ª rodada de cada jogador:** o jogador da vez toca **REVELAR** → 5 s "COLOQUE O CELULAR NA TESTA!" → nome em letras gigantes (alto contraste) por 5 s **só no celular dele**, para os outros lerem na testa → some sozinho. | Jogador da vez + servidor |
 | **Pergunta** | O jogador da vez faz **uma** pergunta em voz alta, os outros respondem em voz alta e ele marca **SIM** ou **NÃO** (botões já na tela). A vez passa para o próximo da ordem, em rodízio. Todos veem a última resposta. | Jogador da vez |
+| **2ª rodada em diante** | A vez já começa direto na tela da pergunta (SIM/NÃO), sem precisar levar o celular à testa. Quem esqueceu o personagem usa **CONFERIR**. | Servidor |
 | **CONFERIR** | Repete a sequência de 5 s + 5 s de revelação, apenas no próprio celular. | Jogador da vez |
 | **ACERTEI!** | Confirmação "VOCÊ DESCOBRIU QUEM É?" → **SIM, ACERTEI!** ou **VOLTAR AO JOGO**. Ao confirmar, registra a posição e o jogador sai do rodízio. A partida acaba quando todos acertam. | Jogador da vez |
 | **FIM DE JOGO!** | Classificação pela ordem de acerto: posição, nome, personagem, tempo total nas suas vezes, nº de perguntas e de conferências. **JOGAR NOVAMENTE** (HOST, mantém jogadores e permite reorganizar; personagens novos), **VOLTAR AO MENU**, **COMPARTILHAR RESULTADO**. | — |

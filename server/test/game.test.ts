@@ -200,10 +200,17 @@ test('partida completa com 3 jogadores: ordem, apresentação, revelação, resp
   assert.deepEqual(t2.lastAnswer && [t2.lastAnswer.playerId, t2.lastAnswer.answer], [order[0], 'yes'], 'todos veem a resposta anterior');
 
   // host responde NÃO → b ; b responde SIM → volta para c (rodízio)
+  /** 1ª rodada do jogador: REVELAR obrigatório. Da 2ª em diante: já começa na pergunta. */
   const play = async (x: Client) => {
-    await x.until((s) => s.turn?.playerId === x.session!.playerId && s.turn.stage === 'intro');
-    assert.ok((await x.emit('turn:reveal')).ok);
-    await x.until((s) => s.turn?.stage === 'play');
+    const s0 = await x.until((s) => s.turn?.playerId === x.session!.playerId && (s.turn.stage === 'intro' || s.turn.stage === 'play'));
+    if (s0.turn!.round === 1) {
+      assert.equal(s0.turn!.stage, 'intro', '1ª rodada começa no REVELAR');
+      assert.ok((await x.emit('turn:reveal')).ok);
+      await x.until((s) => s.turn?.stage === 'play');
+    } else {
+      assert.equal(s0.turn!.stage, 'play', 'da 2ª rodada em diante começa direto na pergunta');
+      assert.equal((await x.emit('turn:reveal')).ok, false, 'REVELAR não existe mais nessa vez');
+    }
   };
   await play(host);
   assert.ok((await host.emit('turn:answer', { answer: 'no' })).ok);
@@ -211,6 +218,9 @@ test('partida completa com 3 jogadores: ordem, apresentação, revelação, resp
   assert.ok((await b.emit('turn:answer', { answer: 'yes' })).ok);
   const back = await c.until((s) => s.turn?.turnNumber === 4);
   assert.equal(back.turn!.playerId, order[0], 'depois do último, volta para o primeiro');
+  assert.equal(back.turn!.round, 2);
+  assert.equal(back.turn!.stage, 'play', '2ª rodada: sem REVELAR obrigatório');
+  assert.equal(back.own, null, 'e sem mostrar o personagem');
 
   // c acerta → sai do rodízio; host acerta; b fica sozinho e joga até acertar
   await play(c);
