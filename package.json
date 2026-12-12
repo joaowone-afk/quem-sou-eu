@@ -1,0 +1,19 @@
+{
+  "name": "quem-sou-eu",
+  "private": true,
+  "version": "1.0.0",
+  "description": "QUEM SOU EU? — jogo multiplayer online de adivinhação para celulares",
+  "workspaces": ["server", "client"],
+  "scripts": {
+    "dev": "concurrently -k -n server,client -c magenta,cyan \"npm run dev -w server\" \"npm run dev -w client\"",
+    "build": "npm run build -w client && npm run build -w server",
+    "start": "npm run start -w server",
+    "typecheck": "npm run typecheck -w server && npm run typecheck -w client",
+    "test": "npm run test -w server",
+    "test:e2e": "node scripts/e2e.cjs"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.0"
+  },
+  "engines": { "node": ">=20" }
+}

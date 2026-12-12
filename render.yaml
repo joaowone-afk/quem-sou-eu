@@ -1,0 +1,16 @@
+# Blueprint do Render (https://render.com): um único serviço web com site + WebSocket.
+services:
+  - type: web
+    name: quem-sou-eu
+    runtime: node
+    plan: free
+    buildCommand: npm ci && npm run build
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: 22
+      - key: CLIENT_ORIGIN
+        value: "*"
+      # - key: DATABASE_URL
+      #   sync: false

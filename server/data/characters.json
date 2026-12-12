@@ -1,0 +1,157 @@
+{
+  "version": 1,
+  "categories": [
+    {
+      "id": "celebridades-br",
+      "name": "Celebridades brasileiras",
+      "emoji": "🇧🇷",
+      "items": [
+        "Xuxa", "Faustão", "Silvio Santos", "Ana Maria Braga", "Luciano Huck", "Angélica",
+        "Gugu Liberato", "Fátima Bernardes", "William Bonner", "Hebe Camargo", "Ratinho",
+        "Galvão Bueno", "Marcos Mion", "Sabrina Sato", "Gisele Bündchen", "Eliana",
+        "Serginho Groisman", "Pedro Bial", "José Luiz Datena", "Adriane Galisteu",
+        "Ayrton Senna", "Oscar Schmidt", "Rebeca Andrade", "Rodrigo Faro", "Patrícia Poeta",
+        "Jô Soares", "Chacrinha"
+      ]
+    },
+    {
+      "id": "celebridades-int",
+      "name": "Celebridades internacionais",
+      "emoji": "🌎",
+      "items": [
+        "Barack Obama", "Elon Musk", "Oprah Winfrey", "Kim Kardashian", "Bill Gates",
+        "Mark Zuckerberg", "Steve Jobs", "Rainha Elizabeth II", "Príncipe Harry", "Papa Francisco",
+        "Donald Trump", "Michael Jordan", "Serena Williams", "Usain Bolt", "LeBron James",
+        "Paris Hilton", "Kylie Jenner", "Jeff Bezos", "Dalai Lama", "Lewis Hamilton",
+        "Roger Federer", "Michelle Obama", "Gordon Ramsay", "Tiger Woods", "Muhammad Ali",
+        "Princesa Diana"
+      ]
+    },
+    {
+      "id": "musicos",
+      "name": "Cantores e músicos",
+      "emoji": "🎤",
+      "items": [
+        "Anitta", "Ivete Sangalo", "Roberto Carlos", "Caetano Veloso", "Gilberto Gil",
+        "Marília Mendonça", "Gusttavo Lima", "Ludmilla", "Pabllo Vittar", "Luan Santana",
+        "Zeca Pagodinho", "Rita Lee", "Cazuza", "Tim Maia", "Elis Regina", "Claudia Leitte",
+        "Michael Jackson", "Madonna", "Beyoncé", "Taylor Swift", "Lady Gaga", "Elvis Presley",
+        "Freddie Mercury", "Shakira", "Rihanna", "Justin Bieber", "Bruno Mars", "Ed Sheeran",
+        "Billie Eilish", "Bad Bunny", "Dua Lipa"
+      ]
+    },
+    {
+      "id": "atores",
+      "name": "Atores e atrizes",
+      "emoji": "🎬",
+      "items": [
+        "Fernanda Montenegro", "Tony Ramos", "Lázaro Ramos", "Wagner Moura", "Rodrigo Santoro",
+        "Tatá Werneck", "Paulo Gustavo", "Selton Mello", "Bruna Marquezine", "Taís Araújo",
+        "Fábio Porchat", "Leonardo DiCaprio", "Brad Pitt", "Angelina Jolie", "Tom Cruise",
+        "Will Smith", "Jennifer Aniston", "Meryl Streep", "Johnny Depp", "Dwayne \"The Rock\" Johnson",
+        "Keanu Reeves", "Zendaya", "Scarlett Johansson", "Morgan Freeman", "Tom Hanks",
+        "Jim Carrey", "Adam Sandler", "Margot Robbie"
+      ]
+    },
+    {
+      "id": "desenhos",
+      "name": "Personagens de desenhos animados",
+      "emoji": "📺",
+      "items": [
+        "Bob Esponja", "Patrick Estrela", "Lula Molusco", "Mickey Mouse", "Pato Donald",
+        "Pernalonga", "Scooby-Doo", "Homer Simpson", "Bart Simpson", "Pica-Pau",
+        "Jerry (Tom & Jerry)", "Peppa Pig", "Mônica", "Cebolinha", "Cascão", "Magali",
+        "Chico Bento", "Dora Aventureira", "Ash Ketchum", "Goku", "Naruto", "Popeye",
+        "Fred Flintstone", "Pantera Cor-de-Rosa", "Garfield", "Snoopy", "Johnny Bravo",
+        "Ben 10", "Rick Sanchez"
+      ]
+    },
+    {
+      "id": "filmes",
+      "name": "Personagens de filmes",
+      "emoji": "🍿",
+      "items": [
+        "Harry Potter", "Hermione Granger", "Gandalf", "Frodo Bolseiro", "Gollum",
+        "Luke Skywalker", "Mestre Yoda", "Jack Sparrow", "Indiana Jones", "Forrest Gump",
+        "Rocky Balboa", "Shrek", "Buzz Lightyear", "Woody", "Elsa", "Simba", "Nemo", "Dory",
+        "Ariel", "Branca de Neve", "Cinderela", "E.T.", "King Kong", "Barbie", "Wall-E",
+        "Marty McFly", "O Exterminador do Futuro", "Rambo", "Willy Wonka", "Mary Poppins"
+      ]
+    },
+    {
+      "id": "series",
+      "name": "Personagens de séries e novelas",
+      "emoji": "📼",
+      "items": [
+        "Chaves", "Seu Madruga", "Chapolin Colorado", "Dona Florinda", "Quico",
+        "Sheldon Cooper", "Walter White", "Eleven", "Jon Snow", "Daenerys Targaryen",
+        "Michael Scott", "Ross Geller", "Rachel Green", "Joey Tribbiani", "Wandinha Addams",
+        "O Professor (La Casa de Papel)", "Tóquio (La Casa de Papel)", "Dr. House", "Mr. Bean",
+        "Barney Stinson", "Carminha", "Nazaré Tedesco", "Odete Roitman", "Rick Grimes",
+        "Tony Soprano", "Ted Lasso", "Dexter Morgan"
+      ]
+    },
+    {
+      "id": "games",
+      "name": "Personagens de videogames",
+      "emoji": "🎮",
+      "items": [
+        "Mario", "Luigi", "Princesa Peach", "Bowser", "Yoshi", "Link", "Zelda", "Sonic",
+        "Pikachu", "Pac-Man", "Lara Croft", "Kratos", "Master Chief", "Steve (Minecraft)",
+        "Creeper", "Donkey Kong", "Kirby", "Crash Bandicoot", "Ryu (Street Fighter)", "Chun-Li",
+        "Sub-Zero", "Ezio Auditore", "Geralt de Rívia", "CJ (GTA San Andreas)",
+        "Tripulante do Among Us", "Spyro", "Mega Man"
+      ]
+    },
+    {
+      "id": "futebol",
+      "name": "Jogadores de futebol",
+      "emoji": "⚽",
+      "items": [
+        "Pelé", "Neymar", "Ronaldo Fenômeno", "Ronaldinho Gaúcho", "Romário", "Zico", "Kaká",
+        "Rivaldo", "Garrincha", "Marta", "Vinícius Júnior", "Cafu", "Rogério Ceni", "Sócrates",
+        "Lionel Messi", "Cristiano Ronaldo", "Diego Maradona", "Zinedine Zidane", "Kylian Mbappé",
+        "Erling Haaland", "David Beckham", "Zlatan Ibrahimović", "Luka Modrić", "Mohamed Salah",
+        "Gianluigi Buffon", "Johan Cruyff", "Endrick"
+      ]
+    },
+    {
+      "id": "historicos",
+      "name": "Personalidades históricas",
+      "emoji": "📜",
+      "items": [
+        "Dom Pedro I", "Dom Pedro II", "Tiradentes", "Princesa Isabel", "Getúlio Vargas",
+        "Santos Dumont", "Zumbi dos Palmares", "Napoleão Bonaparte", "Cleópatra", "Júlio César",
+        "Albert Einstein", "Isaac Newton", "Leonardo da Vinci", "Galileu Galilei",
+        "Abraham Lincoln", "Martin Luther King", "Nelson Mandela", "Mahatma Gandhi",
+        "Joana d'Arc", "Cristóvão Colombo", "Pedro Álvares Cabral", "Charles Darwin",
+        "Marie Curie", "William Shakespeare", "Frida Kahlo", "Machado de Assis",
+        "Carmen Miranda", "Thomas Edison"
+      ]
+    },
+    {
+      "id": "influenciadores",
+      "name": "Influenciadores e youtubers",
+      "emoji": "📱",
+      "items": [
+        "Felipe Neto", "Luccas Neto", "Whindersson Nunes", "Casimiro", "Virginia Fonseca",
+        "Carlinhos Maia", "Gaules", "Kéfera", "Júlio Cocielo", "RezendeEvil", "AuthenticGames",
+        "Enaldinho", "MrBeast", "PewDiePie", "Khaby Lame", "Juliette", "Boca Rosa", "Maisa Silva",
+        "Lucas Inutilismo", "Nobru", "Cellbit", "Iberê Thenório (Manual do Mundo)", "Jon Vlogs",
+        "Alanzoka", "T3ddy", "Lucas Rangel"
+      ]
+    },
+    {
+      "id": "herois-viloes",
+      "name": "Super-heróis e vilões",
+      "emoji": "🦸",
+      "items": [
+        "Homem-Aranha", "Batman", "Superman", "Mulher-Maravilha", "Homem de Ferro",
+        "Capitão América", "Thor", "Hulk", "Viúva Negra", "Pantera Negra", "Wolverine",
+        "Deadpool", "Flash", "Aquaman", "Capitã Marvel", "Doutor Estranho", "Groot", "Coringa",
+        "Thanos", "Loki", "Darth Vader", "Lord Voldemort", "Magneto", "Arlequina", "Lex Luthor",
+        "Venom", "Malévola", "Duende Verde", "Mulher-Gato"
+      ]
+    }
+  ]
+}

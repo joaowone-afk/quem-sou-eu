@@ -1,0 +1,9 @@
+{
+  "name": "QUEM SOU EU?",
+  "short_name": "Quem sou eu?",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0d0a1f",
+  "theme_color": "#0d0a1f",
+  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}
