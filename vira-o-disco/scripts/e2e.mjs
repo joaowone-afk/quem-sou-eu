@@ -93,6 +93,12 @@ async function uiGame() {
   await t2.getByLabel('Navegador').count(); // ainda não está na sala
   await btn(t2, 'TIME 2').click();
   for (const p of [t1, t2]) await p.getByText('Navegador', { exact: true }).click();
+  // Em pé, o jogo pede para girar; quem preferir pode seguir assim.
+  const flat = t2.viewportSize();
+  await t2.setViewportSize({ width: 390, height: 664 });
+  await t2.getByRole('dialog', { name: 'Gire o celular' }).waitFor(); await shot(t2, '03-gire');
+  await t2.setViewportSize(flat);
+  await t2.getByRole('dialog', { name: 'Gire o celular' }).waitFor({ state: 'detached' });
   await btn(host, 'INICIAR PARTIDA').click();
   await btn(host, 'INICIAR RODADA').click();
   const team = { 1: t1, 2: t2 };
@@ -113,7 +119,7 @@ async function uiGame() {
     await team[3 - id].getByText('AGUARDANDO A VEZ DO ADVERSÁRIO').waitFor();
     const card = await peek();
     await sleep(700); // a carta termina de desvirar
-    if (first) { await shot(host, '04-carta'); }
+    if (first) { await shot(host, '04-carta'); await shot(p, '04-leitor'); }
     await p.evaluate((s) => window.__point(s), await image(host.getByTestId('music-card')));
     const popup = p.waitForEvent('popup', { timeout: 15000 });
     await p.getByRole('alert').getByText('VIRE O CELULAR!').waitFor();
@@ -140,11 +146,17 @@ async function uiGame() {
     const p = team[id], o = team[3 - id];
     if (answer) {
       await p.getByLabel('Nome da música').fill(answer[0]); await p.getByLabel('Artista ou banda').fill(answer[1]);
-      await btn(p, 'PEDIR VALIDAÇÃO').click(); await p.getByText('Enviada ao host').waitFor();
+      await shot(p, `formulario-${id}`); await btn(p, 'PEDIR VALIDAÇÃO').click(); await p.getByText('Enviada ao host').waitFor();
     }
+    if (answer) await shot(p, `resposta-${id}`);
     await p.getByTestId(`slot-${slot}`).click();
     if (bet) {
       await o.getByTestId('opp-slot').waitFor();
+      // No celular deitado, apostar e confirmar precisam caber sem rolar a tela.
+      for (const [q, n] of [[o, 'APOSTAR E ROUBAR'], [p, /^CONFIRMAR/]]) {
+        const b = await btn(q, n).boundingBox(); const y = await q.evaluate(() => scrollY);
+        assert.ok(b.y + y + b.height <= q.viewportSize().height, `botão ${n} fora da tela`);
+      }
       if (name) { await sleep(400); await shot(o, `${name}-adversario`); await shot(p, `${name}-posicao`); }
       await btn(o, 'APOSTAR E ROUBAR').click();
       await host.getByTestId('bet-banner').waitFor();
@@ -165,7 +177,7 @@ async function uiGame() {
 
   // R1: resposta certa → moeda para o TIME 1. No meio dela, o time recarrega a página.
   let c = await listen(1);
-  await t1.reload(); await t1.getByText('Onde ela entra?', { exact: false }).waitFor();
+  await t1.reload(); await t1.getByTestId('slot-label').waitFor();
   log('recarregar a página no meio da rodada mantém o estado');
   assert.match(await place(1, 0, { answer: [c.title, c.artist] }), /TIME 1 acertou.*\+1 moeda/s);
   assert.equal(await coins(t1), '1');
@@ -197,7 +209,7 @@ async function uiGame() {
   // Encerramento manual e nova partida.
   await btn(host, 'Sala').click(); await btn(host, 'ENCERRAR PARTIDA').click(); await btn(host, 'TOQUE DE NOVO PARA ENCERRAR').click();
   for (const p of [host, t1, t2]) assert.match(await p.getByTestId('winner').innerText(), /TIME 1\s*VENCEU!/);
-  await sleep(900); await shot(host, '09-final');
+  await sleep(900); await shot(host, '09-final'); await shot(t1, '09-final-time');
   await btn(host, 'NOVA PARTIDA').click(); await btn(host, 'INICIAR PARTIDA').click();
   await btn(host, 'INICIAR RODADA').click(); await t2.getByText('É a sua vez!').waitFor();
   log('encerramento, tela final e nova partida (o outro time começa)');

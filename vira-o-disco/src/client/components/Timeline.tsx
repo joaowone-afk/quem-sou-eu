@@ -37,8 +37,8 @@ export function Timeline({ cards, team, slot = null, onSlot, highlight, compact 
     const on = slot === i;
     if (!onSlot && !on) return null;
     const inner = on
-      ? <motion.span layoutId={`ghost-${team}`} className={`grid place-items-center rounded-xl border-2 bg-white font-display font-black text-night ${teamBorder(team)} ${compact ? 'h-16 w-11 text-2xl' : 'h-28 w-20 text-4xl'}`}>?</motion.span>
-      : <span className="grid h-28 w-12 place-items-center rounded-xl border-2 border-dashed border-white/45 bg-night/80 text-2xl text-white">+</span>;
+      ? <motion.span layoutId={`ghost-${team}`} className={`grid place-items-center rounded-xl border-2 bg-white font-display font-black text-night ${teamBorder(team)} ${compact ? 'h-16 w-11 text-2xl' : 'h-28 w-20 text-4xl wide:h-[104px]'}`}>?</motion.span>
+      : <span className="grid h-28 w-12 wide:h-[104px] place-items-center rounded-xl border-2 border-dashed border-white/45 bg-night/80 text-2xl text-white">+</span>;
     return onSlot ? (
       <button type="button" data-focus={on} data-testid={`slot-${i}`} aria-label={slotLabel(cards, i)} aria-pressed={on} onClick={() => onSlot(i)} className="relative shrink-0 rounded-xl">{inner}</button>
     ) : <span data-focus className="relative shrink-0" data-testid="ghost">{inner}</span>;
@@ -54,7 +54,7 @@ export function Timeline({ cards, team, slot = null, onSlot, highlight, compact 
             <Fragment key={c.id}>
               <motion.article layout data-focus={highlight === c.id} data-testid="tl-card" data-year={c.year}
                 initial={{ y: -70, opacity: 0, rotate: -12, scale: 1.3 }} animate={{ y: 0, opacity: 1, rotate: 0, scale: 1 }} transition={{ type: 'spring', stiffness: 160, damping: 16 }}
-                className={`relative flex shrink-0 flex-col justify-between overflow-hidden rounded-xl border-2 bg-[#1a1d42] ${teamBorder(team)} ${highlight === c.id ? 'shadow-[0_0_22px_rgb(255_255_255/.6)]' : ''} ${compact ? 'h-16 w-20 p-1.5' : 'h-28 w-24 p-2 wide:w-28'}`}>
+                className={`relative flex shrink-0 flex-col justify-between overflow-hidden rounded-xl border-2 bg-[#1a1d42] ${teamBorder(team)} ${highlight === c.id ? 'shadow-[0_0_22px_rgb(255_255_255/.6)]' : ''} ${compact ? 'h-16 w-20 p-1.5' : 'h-28 w-24 p-2 wide:h-[104px] wide:w-28'}`}>
                 <p className={`truncate leading-tight ${compact ? 'text-[10px]' : 'text-xs text-haze'}`}>{c.artist}</p>
                 <p className={`font-semibold leading-tight ${compact ? 'truncate text-[10px]' : 'line-clamp-2 text-[13px]'}`}>{c.title}</p>
                 <p className={`font-display font-extrabold leading-none tabular-nums ${teamText(team)} ${compact ? 'text-sm' : 'text-xl'}`}>{c.year}</p>

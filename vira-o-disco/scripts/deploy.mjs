@@ -17,7 +17,7 @@ if (spawnSync('npm', ['run', 'build'], { cwd: ROOT, stdio: 'inherit' }).status !
 step('Procurando o banco D1');
 const find = () => JSON.parse(wrangler(['d1', 'list', '--json'], { capture: true })).find((d) => d.name === DB_NAME);
 let db = find();
-if (!db) { wrangler(['d1', 'create', DB_NAME]); db = find(); }
+if (!db) { wrangler(['d1', 'create', DB_NAME, '--update-config=false']); db = find(); }
 const id = db?.uuid ?? db?.database_id;
 if (!id) throw new Error('Não encontrei o id do banco D1.');
 
