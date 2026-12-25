@@ -5,3 +5,4 @@ dist
 wrangler.deploy.toml
 .seed.sql
 e2e-output
+.embed.ts
