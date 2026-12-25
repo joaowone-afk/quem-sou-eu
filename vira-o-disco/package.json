@@ -1,0 +1,47 @@
+{
+  "name": "vira-o-disco",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "VIRA O DISCO — jogo multiplayer de linha do tempo musical (Cloudflare Workers + Durable Objects + D1)",
+  "scripts": {
+    "dev": "npm run build && npm run db:setup:local && wrangler dev --ip 0.0.0.0 --port 8787",
+    "dev:client": "vite",
+    "build": "vite build",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.worker.json",
+    "test": "vitest run",
+    "test:e2e": "node scripts/e2e.mjs",
+    "cards:validate": "node scripts/validate-cards.mjs",
+    "cards:validate:online": "node scripts/validate-cards.mjs --online",
+    "cards:sql": "node scripts/seed.mjs --sql-only",
+    "db:migrate:local": "wrangler d1 migrations apply vira-o-disco --local",
+    "db:seed:local": "node scripts/seed.mjs --local",
+    "db:setup:local": "npm run db:migrate:local && npm run db:seed:local",
+    "deploy": "node scripts/deploy.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "@fontsource-variable/outfit": "^6.0.0",
+    "@fontsource-variable/unbounded": "^6.0.0",
+    "framer-motion": "^15.0.3",
+    "jsqr": "^1.4.0",
+    "qrcode": "^1.5.4",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261223.1",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/qrcode": "^1.5.6",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.177.0"
+  }
+}
