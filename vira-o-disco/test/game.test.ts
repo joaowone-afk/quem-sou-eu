@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { apply, createState, join, needsCard, roleOf, slotIsCorrect, trackId, viewFor, type State } from '../src/worker/game';
-import { artistMatches, songMatches } from '../src/worker/match-text';
+import { apply, createState, join, cardsNeeded, roleOf, slotIsCorrect, trackId, viewFor, type State } from '../src/worker/game';
 import { BET_WINDOW_MS, FLIP_MS, LISTEN_MS, SPOTIFY_LOAD_MS, type Action, type Card, type Role } from '../src/shared/types';
 
 const LISTEN_TOTAL = FLIP_MS + SPOTIFY_LOAD_MS + LISTEN_MS;
@@ -14,14 +13,14 @@ class Sim {
     join(this.s, 'team1', '  Os   Azuis ', 'T1');
     join(this.s, 'team2', '', 'T2');
     if (dj) join(this.s, 'dj', undefined, 'D');
-    this.do('host', { a: 'start' });
+    this.do('host', { a: 'start' }, 1900); // carta inicial dos dois times: 1900
   }
   card(year: number): Card {
     const id = String(++this.seq).padStart(22, 'x');
     return { id: `c${this.seq}`, number: this.seq, title: `Titulo ${this.seq}`, artist: `Artista ${this.seq}`, year, genre: 'MPB', spotifyUrl: `https://open.spotify.com/track/${id}`, spotifyUri: `spotify:track:${id}` };
   }
   do(role: Role, act: Action, year = 2000) {
-    return apply(this.s, role, act, { now: this.now, card: needsCard(act) ? this.card(year) : undefined, newId: () => 'm1' });
+    return apply(this.s, role, act, { now: this.now, cards: Array.from({ length: cardsNeeded(act) }, () => this.card(year)), newId: () => 'm1' });
   }
   toPlace(year: number) {
     this.do('host', { a: 'round' }, year);
@@ -33,14 +32,14 @@ class Sim {
   }
   play(year: number, slot: number, o: { bet?: boolean; ok?: boolean } = {}) {
     const team = this.toPlace(year);
-    if (o.ok) this.do(team, { a: 'answer', song: 'a', artist: 'b' });
-    this.do(team, { a: 'slot', slot });
+    this.do('host', { a: 'judge', ok: !!o.ok });
+    this.do(team, { a: 'slot', slot: slot + 1 }); // +1: a carta inicial fica antes
     if (o.bet) this.do(team === 'team1' ? 'team2' : 'team1', { a: 'bet' });
     this.now += BET_WINDOW_MS;
     this.do(team, { a: 'confirm' });
-    return this.do('host', { a: 'reveal', songOk: !!o.ok, artistOk: !!o.ok });
+    return this.do('host', { a: 'reveal' });
   }
-  years(t: 1 | 2) { return this.s.teams[t].timeline.map((c) => c.year); }
+  years(t: 1 | 2) { return this.s.teams[t].timeline.map((c) => c.year).slice(1); }
   view(r: Role) { return viewFor(this.s, r, ALL, this.now); }
 }
 
@@ -132,16 +131,32 @@ describe('rodada', () => {
 });
 
 describe('moedas e apostas', () => {
-  it('moeda exige música E artista certos, e resposta enviada', () => {
+  it('o host julga a resposta falada, e só revela depois de julgar', () => {
     const g = new Sim();
-    const judge = (songOk: boolean, artistOk: boolean, answer: boolean) => {
-      const t = g.toPlace(2000);
-      if (answer) g.do(t, { a: 'answer', song: 'x', artist: 'y' });
-      g.do(t, { a: 'slot', slot: 0 }); g.now += BET_WINDOW_MS; g.do(t, { a: 'confirm' });
-      g.do('host', { a: 'reveal', songOk, artistOk });
-      return g.s.round!.result!.coin;
-    };
-    expect([judge(true, false, true), judge(false, true, true), judge(true, true, false), judge(true, true, true)]).toEqual([false, false, false, true]);
+    const t1 = g.toPlace(2000);
+    expect(() => g.do(t1, { a: 'judge', ok: true })).toThrow(/host/);
+    g.do(t1, { a: 'slot', slot: 1 }); g.now += BET_WINDOW_MS; g.do(t1, { a: 'confirm' });
+    expect(() => g.do('host', { a: 'reveal' })).toThrow(/acertou/);
+    g.do('host', { a: 'judge', ok: true });
+    expect(g.view('team1').round!.judged).toBeNull(); // o time só descobre na revelação
+    g.do('host', { a: 'judge', ok: false }); // pode mudar de ideia
+    g.do('host', { a: 'judge', ok: true });
+    g.do('host', { a: 'reveal' });
+    expect([g.s.teams[1].coins, g.s.teams[2].coins]).toEqual([1, 0]);
+    g.play(2000, 0);
+    expect(g.s.teams[2].coins).toBe(0);
+  });
+  it('com moeda, dá para apostar já na 1ª jogada do adversário, desde a leitura da carta', () => {
+    const g = new Sim();
+    g.play(1990, 0, { ok: true });
+    g.do('host', { a: 'round' }, 1980);
+    expect(g.view('team1').round).toMatchObject({ canBet: true, betBlock: null });
+    g.do('team1', { a: 'bet' });
+    g.do('host', { a: 'skipScan' }); g.do('host', { a: 'listenDone' });
+    g.do('team2', { a: 'slot', slot: 0 }); g.now += BET_WINDOW_MS; g.do('team2', { a: 'confirm' });
+    g.do('host', { a: 'judge', ok: false }); g.do('host', { a: 'reveal' });
+    expect(g.s.round!.result).toMatchObject({ outcome: 'stolen', cardTo: 1 });
+    expect(g.years(1)).toEqual([1980, 1990]);
   });
   const ready = () => {
     const g = new Sim();
@@ -159,16 +174,11 @@ describe('moedas e apostas', () => {
     g.play(2005, 1, { bet: true });
     expect([g.years(1), g.years(2), g.s.teams[2].coins]).toEqual([[1990, 2005], [1990], 0]);
   });
-  it('bloqueia aposta sem moeda, repetida, do próprio time, na 1ª carta e depois de confirmar', () => {
+  it('bloqueia aposta sem moeda, repetida, do próprio time e depois de confirmar', () => {
     const g = new Sim();
     g.toPlace(1990);
     expect(() => g.do('team2', { a: 'bet' })).toThrow(/moeda/);
     g.s.teams[2].coins = 2;
-    expect(() => g.do('team2', { a: 'bet' })).toThrow(/primeira carta/);
-    g.do('team1', { a: 'slot', slot: 0 }); g.do('team1', { a: 'confirm' });
-    g.do('host', { a: 'reveal', songOk: false, artistOk: false });
-    g.play(1990, 0);
-    g.toPlace(1995);
     expect(() => g.do('team1', { a: 'bet' })).toThrow(/adversário/);
     g.do('team2', { a: 'bet' });
     expect(() => g.do('team2', { a: 'bet' })).toThrow(/já tem/);
@@ -206,20 +216,18 @@ describe('sigilo', () => {
     expect(leak('team2')).toBe(false);
     expect(g.view('team1').round!.card).toBeNull();
     g.now += LISTEN_TOTAL; g.do('team1', { a: 'listenDone' });
-    g.do('team1', { a: 'answer', song: 'palpite', artist: 'secreto' });
-    expect(JSON.stringify(g.view('team2'))).not.toContain('palpite');
     g.do('team2', { a: 'bet' });
     expect([g.view('team1').round!.bet, g.view('team2').round!.bet, g.view('host').round!.bet]).toEqual([null, true, true]);
     g.do('team1', { a: 'slot', slot: 0 }); g.now += BET_WINDOW_MS; g.do('team1', { a: 'confirm' });
     expect([leak('team1'), leak('team2')]).toEqual([false, false]);
-    expect(JSON.stringify(g.view('team1'))).not.toMatch(/1777|suggest":\{/);
-    g.do('host', { a: 'reveal', songOk: false, artistOk: false });
+    expect(JSON.stringify(g.view('team1'))).not.toMatch(/1777/);
+    g.do('host', { a: 'judge', ok: false }); g.do('host', { a: 'reveal' });
     expect(g.view('team1').round!.card!.year).toBe(1777);
   });
   it('times não têm ações de host e os tokens nunca saem', () => {
     const g = new Sim();
     for (const a of ['round', 'pause', 'end', 'swapCard', 'skipScan'] as const) expect(() => g.do('team1', { a })).toThrow(/host/);
-    expect(() => g.do('team1', { a: 'reveal', songOk: true, artistOk: true })).toThrow(/host/);
+    expect(() => g.do('team1', { a: 'reveal' })).toThrow(/host/);
     expect(JSON.stringify(g.view('host'))).not.toMatch(/"T1"|"T2"|"H"/);
   });
 });
@@ -227,12 +235,12 @@ describe('sigilo', () => {
 describe('fim de jogo', () => {
   it('10 cartas vencem, inclusive com carta roubada', () => {
     const g = new Sim();
-    for (let i = 0; i < 9; i++) { g.play(1990, 0, { ok: i === 0 }); g.play(1990, 0, { ok: i === 0 }); }
+    for (let i = 0; i < 8; i++) { g.play(1990, 0, { ok: i === 0 }); g.play(1990, 0, { ok: i === 0 }); }
     expect(g.s.winner).toBeNull();
-    const fx = g.play(1970, 9, { bet: true });
+    const fx = g.play(1970, 8, { bet: true });
     expect(fx.map((f) => f.e)).toEqual(['roundDone', 'matchEnded']);
     expect(g.s.usedIds.length).toBe(19);
-    expect([g.s.winner, g.s.endReason, g.years(2).length]).toEqual([2, 'target', 10]);
+    expect([g.s.winner, g.s.endReason, g.years(2).length]).toEqual([2, 'target', 9]);
     g.do('host', { a: 'round' });
     expect(g.s.phase).toBe('ended');
     g.do('host', { a: 'rematch' });
@@ -246,17 +254,7 @@ describe('fim de jogo', () => {
   });
 });
 
-describe('textos', () => {
-  it('tolera acentos, artigos e pequenos erros', () => {
-    expect(songMatches('evidencias', 'Evidências')).toBe(true);
-    expect(songMatches('Sweet dreams', 'Sweet Dreams (Are Made of This)')).toBe(true);
-    expect(songMatches('bilie jean', 'Billie Jean')).toBe(true);
-    expect(songMatches('thriller', 'Billie Jean')).toBe(false);
-    expect(artistMatches('beatles', 'The Beatles')).toBe(true);
-    expect(artistMatches('chitãozinho e xororo', 'Chitãozinho & Xororó')).toBe(true);
-    expect(artistMatches('queen', 'Queen & David Bowie')).toBe(true);
-    expect(artistMatches('', 'Queen')).toBe(false);
-  });
+describe('links', () => {
   it('extrai o id só de links oficiais', () => {
     const id = '5ChkMS8OtdzJeqyybCc9R5';
     for (const t of [`https://open.spotify.com/track/${id}`, `https://open.spotify.com/intl-pt/track/${id}?si=a`, `spotify:track:${id}`]) expect(trackId(t)).toBe(id);

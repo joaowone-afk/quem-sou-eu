@@ -15,6 +15,7 @@ import { useNow, type RoomConn } from '../lib/useRoom';
 export function TeamScreen({ view, room }: { view: GameView; room: RoomConn }) {
   const id = roleTeam(view.me)!;
   const me = view.teams[id - 1];
+  const rival = view.teams[2 - id];
   const r = view.round;
   const mine = r?.team === id;
   const placing = view.phase === 'place' && mine;
@@ -28,12 +29,16 @@ export function TeamScreen({ view, room }: { view: GameView; room: RoomConn }) {
     <main className="mx-auto flex min-h-dvh max-w-md flex-col gap-4 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-[max(.75rem,env(safe-area-inset-top))] wide:max-w-5xl wide:gap-2.5 wide:pb-[max(.5rem,env(safe-area-inset-bottom))] wide:pl-[max(1rem,env(safe-area-inset-left))] wide:pr-[max(1rem,env(safe-area-inset-right))] wide:pt-2">
       {!wide && !upright && !holding && <RotateHint onSkip={() => setUpright(true)} />}
       <header className={`flex items-center justify-between gap-3 rounded-2xl px-4 py-3 wide:rounded-xl wide:py-1 ${teamBg(id)}`}>
-        <h1 className="truncate font-display text-lg font-extrabold">{me.name}</h1>
+        <h1 className="min-w-0 truncate font-display text-lg font-extrabold">{me.name}</h1>
+        {view.phase !== 'lobby' && <p className="hidden min-w-0 items-center gap-2 truncate text-sm font-medium wide:flex">{rival.name}: {rival.timeline.length} {rival.timeline.length === 1 ? 'carta' : 'cartas'}<span className="rounded-full bg-night px-2 py-0.5"><Coins n={rival.coins} label /></span></p>}
         <div className="flex shrink-0 items-center gap-3 rounded-full bg-night px-3 py-1.5">
           <span className="text-sm font-semibold" aria-label={`${me.timeline.length} cartas de ${TARGET_CARDS}`}><b data-testid="cards">{me.timeline.length}</b>/{TARGET_CARDS} cartas</span>
-          <Coins n={me.coins} reserved={!mine && r?.bet === true && !r.result} />
+          <Coins big n={me.coins} reserved={!mine && r?.bet === true && !r.result} />
         </div>
       </header>
+      {view.phase !== 'lobby' && (
+        <p className="flex items-center justify-center gap-2 text-sm wide:hidden"><span className="text-haze">{rival.name}: {rival.timeline.length} {rival.timeline.length === 1 ? 'carta' : 'cartas'},</span><Coins n={rival.coins} label /></p>
+      )}
 
       <AnimatePresence mode="wait">
         <motion.div key={`${view.phase === 'review' ? 'place' : view.phase}-${r?.n ?? 0}-${mine}`} initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} transition={{ duration: 0.22 }} className="flex flex-1 flex-col gap-4 wide:gap-2.5">
@@ -96,45 +101,34 @@ function Listening({ r, room, autoNext }: { r: RoundView; room: RoomConn; autoNe
   );
 }
 
-/** Resposta + posição na linha do tempo. */
+/** Falar a resposta em voz alta e escolher a posição na linha do tempo. */
 function Play({ view, r, room }: { view: GameView; r: RoundView; room: RoomConn }) {
-  const wide = useWide();
   const { act, busy, offset } = room;
   const me = view.teams[r.team - 1];
   const locked = view.phase === 'review';
   const now = useNow(offset, !locked && !view.paused);
-  const [song, setSong] = useState('');
-  const [artist, setArtist] = useState('');
   const wait = Math.ceil((r.confirmAt - now) / 1000);
 
   return (<>
     <Panel className="wide:!px-4 wide:!py-2">
-      <h2 className={`font-display text-base font-bold wide:text-sm ${!r.answered && !locked ? 'wide:sr-only' : ''}`}>1. Que música é essa?</h2>
-      {r.answered ? (
-        <div className="mt-2 wide:mt-0 wide:flex wide:flex-wrap wide:items-baseline wide:gap-x-4"><p className="font-semibold">{r.answer?.song}</p><p className="text-haze">{r.answer?.artist}</p>
-          <p className="mt-2 text-sm text-gold wide:mt-0">Enviada ao host. O resultado sai na revelação.</p></div>
-      ) : locked ? <p className="mt-2 text-haze">Sem resposta nesta rodada.</p> : (
-        <form className="mt-3 space-y-3 wide:mt-1 wide:flex wide:items-end wide:gap-3 wide:space-y-0" onSubmit={(e) => { e.preventDefault(); (document.activeElement as HTMLElement)?.blur(); void act({ a: 'answer', song, artist }); }}>
-          <p className="text-sm text-haze wide:hidden">Acerte a música e o artista para ganhar 1 moeda. É opcional.</p>
-          <div className="wide:flex-1"><label htmlFor="song" className="mb-1 wide:mb-0 block text-sm font-medium">Nome da música</label>
-            <input id="song" value={song} onChange={(e) => setSong(e.target.value)} maxLength={80} autoComplete="off" autoCorrect="off" spellCheck={false} className="h-12 w-full rounded-xl border-2 border-groove bg-night px-3 text-base wide:h-11" /></div>
-          <div className="wide:flex-1"><label htmlFor="artist" className="mb-1 wide:mb-0 block text-sm font-medium">Artista ou banda</label>
-            <input id="artist" value={artist} onChange={(e) => setArtist(e.target.value)} maxLength={80} autoComplete="off" autoCorrect="off" spellCheck={false} className="h-12 w-full rounded-xl border-2 border-groove bg-night px-3 text-base wide:h-11" /></div>
-          <Button type="submit" tone="gold" className="wide:!min-h-11 wide:!w-auto wide:shrink-0 wide:mb-1" disabled={busy || !song.trim() || !artist.trim()}>PEDIR VALIDAÇÃO</Button>
-        </form>
-      )}
+      <h2 className="font-display text-base font-bold wide:text-sm">Que música é essa? Fale em voz alta!</h2>
+      <p className="mt-1 text-sm text-haze wide:mt-0">Acertou o nome da música e o artista, ganha 1 moeda. Quem decide é o host.</p>
     </Panel>
     {!locked ? (
-      <Panel className="wide:flex wide:flex-col wide:!px-4 wide:!py-2">
-        <div className="wide:sr-only"><h2 className="font-display text-base font-bold wide:shrink-0 wide:text-sm">2. Onde ela entra?</h2>
-        <p className="mb-3 mt-1 text-sm text-haze wide:m-0 wide:truncate">{me.timeline.length ? 'Toque no + da posição. Arraste para o lado para ver todas as cartas.' : 'Sua primeira carta vale em qualquer ano. Toque no +.'}</p></div>
+      <Panel className="wide:!px-4 wide:!py-2">
+        <div className="wide:mb-2 wide:grid wide:grid-cols-2 wide:items-center wide:gap-3">
+          <div>
+            <h2 className="font-display text-base font-bold wide:text-sm">Onde ela entra?</h2>
+            <p className="mb-3 mt-1 text-haze wide:m-0" role="status" data-testid="slot-label">{r.slot === null ? 'Toque no + da posição' : <b className="text-white">{slotLabel(me.timeline, r.slot)}</b>}</p>
+          </div>
+          <Button className="hidden wide:block wide:!min-h-12" disabled={busy || r.slot === null || wait > 0} onClick={() => act({ a: 'confirm' })}>
+            {r.slot !== null && wait > 0 ? `CONFIRMAR EM ${wait}s` : 'CONFIRMAR POSIÇÃO'}
+          </Button>
+        </div>
         <Timeline cards={me.timeline} team={r.team} slot={r.slot} onSlot={(slot) => act({ a: 'slot', slot })} />
-        <div className="wide:order-first wide:mb-2 wide:grid wide:grid-cols-2 wide:items-center wide:gap-3">
-        <p className="my-3 min-h-6 text-center font-semibold wide:my-0 wide:text-left" role="status" data-testid="slot-label">{r.slot === null ? (wide ? 'Onde ela entra? Toque no +' : 'Nenhuma posição escolhida') : slotLabel(me.timeline, r.slot)}</p>
-        <Button className="wide:!min-h-12" disabled={busy || r.slot === null || wait > 0} onClick={() => act({ a: 'confirm' })}>
+        <Button className="mt-4 wide:hidden" disabled={busy || r.slot === null || wait > 0} onClick={() => act({ a: 'confirm' })}>
           {r.slot !== null && wait > 0 ? `CONFIRMAR EM ${wait}s` : 'CONFIRMAR POSIÇÃO'}
-        </Button></div>
-        {r.slot !== null && wait > 0 && <p className="mt-3 wide:hidden text-center text-sm text-haze">O adversário tem um instante para apostar.</p>}
+        </Button>
       </Panel>
     ) : <Panel className="text-center"><h2 className="font-display text-lg font-bold">Posição confirmada</h2><p className="mt-1 text-haze">{slotLabel(me.timeline, r.slot!)}. O host vai revelar a carta.</p></Panel>}
   </>);
@@ -148,23 +142,36 @@ function Opponent({ view, r, room }: { view: GameView; r: RoundView; room: RoomC
       <h2 className="font-display text-xl font-extrabold wide:text-base">AGUARDANDO A VEZ DO ADVERSÁRIO</h2>
       <p className="mt-1 text-haze wide:mt-0">{opp.name} {doing}.</p>
     </div>
-    {view.phase === 'listen' && <Listening r={r} room={room} />}
+    <BetBox view={view} r={r} room={room} />
     <Panel className="relative wide:!px-4 wide:!py-2">
       <h3 className={`mb-2 font-semibold wide:mb-1 ${teamText(r.team)}`}>Linha do tempo de {opp.name}</h3>
       <Timeline cards={opp.timeline} team={r.team} slot={r.slot} />
       {r.slot !== null && <p className="mt-2 text-center font-semibold wide:absolute wide:right-4 wide:top-2 wide:mt-0" data-testid="opp-slot">{slotLabel(opp.timeline, r.slot)}</p>}
     </Panel>
-    {r.bet ? (
+    {view.phase === 'listen' && <Listening r={r} room={room} />}
+  </>);
+}
+
+/** Aposta do adversário, sempre no topo da tela e com as moedas à mostra. */
+function BetBox({ view, r, room }: { view: GameView; r: RoundView; room: RoomConn }) {
+  const coins = view.teams[roleTeam(view.me)! - 1].coins;
+  if (r.bet) {
+    return (
       <motion.div initial={{ scale: 0.8 }} animate={{ scale: 1 }} className="rounded-3xl bg-gold p-4 text-center text-night wide:flex wide:items-baseline wide:justify-center wide:gap-3 wide:p-2.5">
         <p className="font-display font-extrabold">APOSTA FEITA</p><p className="font-medium">Se eles errarem, a carta é sua.</p>
       </motion.div>
-    ) : view.phase !== 'review' && (
-      <div className="space-y-2 wide:grid wide:grid-cols-2 wide:items-center wide:gap-4 wide:space-y-0">
-        <Button tone="gold" className="wide:!min-h-12" disabled={!r.canBet || room.busy} onClick={async () => { if (await room.act({ a: 'bet' })) sfx.bet(); }}>APOSTAR E ROUBAR</Button>
-        <p className="text-center text-sm text-haze">{r.betBlock ?? 'Custa 1 moeda. Aposte se achar que a posição está errada.'}</p>
-      </div>
-    )}
-  </>);
+    );
+  }
+  if (view.phase === 'review') return <p className="text-center text-haze">Posição confirmada: as apostas desta rodada fecharam.</p>;
+  if (coins < 1) {
+    return <p className="rounded-2xl border border-dashed border-gold/60 px-4 py-3 text-center text-gold wide:py-2">Sem moedas para roubar. Na sua vez, acerte música e artista para ganhar uma.</p>;
+  }
+  return (
+    <div className="space-y-2 rounded-3xl border-2 border-gold p-3 wide:grid wide:grid-cols-[1.2fr_1fr] wide:items-center wide:gap-4 wide:space-y-0 wide:p-2">
+      <Button tone="gold" className="wide:!min-h-12" disabled={!r.canBet || room.busy} onClick={async () => { if (await room.act({ a: 'bet' })) sfx.bet(); }}>APOSTAR E ROUBAR</Button>
+      <p className="text-center text-sm">Você tem {coins} {coins === 1 ? 'moeda' : 'moedas'}. Acha que eles vão errar? Aposte 1 e leve a carta.</p>
+    </div>
+  );
 }
 
 function Reveal({ view, r }: { view: GameView; r: RoundView }) {
@@ -179,7 +186,7 @@ function Reveal({ view, r }: { view: GameView; r: RoundView }) {
       <div className="min-w-0 flex-1 space-y-3 wide:text-left">
       <p className="font-semibold wide:text-lg" data-testid="outcome">
         {res.outcome === 'kept' ? `${view.teams[r.team - 1].name} acertou a posição.` : res.outcome === 'stolen' ? `${view.teams[res.cardTo! - 1].name} roubou a carta!` : `${view.teams[r.team - 1].name} errou. Carta descartada.`}
-        {res.coin && ' Música e artista certos: +1 moeda.'}
+        {res.coin && ` Música e artista certos: +1 moeda para ${view.teams[r.team - 1].name}.`}
         {res.bet && res.correct && ' A aposta foi perdida.'}
       </p>
       {wide && <><h2 className={`font-semibold ${teamText(me.id)}`}>Sua linha do tempo</h2><Timeline cards={me.timeline} team={me.id} highlight={r.card?.id} /></>}

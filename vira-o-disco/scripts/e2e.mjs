@@ -142,13 +142,9 @@ async function uiGame() {
     const ok = [...Array(ys.length + 1).keys()].filter((i) => (i === 0 || ys[i - 1] <= y) && (i === ys.length || y <= ys[i]));
     return right ? ok[0] : [...Array(ys.length + 1).keys()].find((i) => !ok.includes(i));
   };
-  const place = async (id, slot, { answer, bet, name } = {}) => {
+  const place = async (id, slot, { ok = false, bet, name } = {}) => {
     const p = team[id], o = team[3 - id];
-    if (answer) {
-      await p.getByLabel('Nome da música').fill(answer[0]); await p.getByLabel('Artista ou banda').fill(answer[1]);
-      await shot(p, `formulario-${id}`); await btn(p, 'PEDIR VALIDAÇÃO').click(); await p.getByText('Enviada ao host').waitFor();
-    }
-    if (answer) await shot(p, `resposta-${id}`);
+    assert.equal(await p.getByRole('textbox').count(), 0);
     await p.getByTestId(`slot-${slot}`).click();
     if (bet) {
       await o.getByTestId('opp-slot').waitFor();
@@ -167,6 +163,9 @@ async function uiGame() {
     await p.getByText('Posição confirmada').waitFor();
     if (!bet) assert.equal(await btn(o, 'APOSTAR E ROUBAR').count(), 0);
     if (name) await shot(host, `${name}-revisao`);
+    await btn(host, /Toque para ver a resposta/).click();
+    if (name) await shot(host, `${name}-julgar`);
+    await btn(host, ok ? /^ACERTOU/ : /^ERROU/).click();
     await btn(host, 'REVELAR CARTA').click();
     await host.getByTestId('outcome').waitFor(); await p.getByTestId('outcome').waitFor(); await o.getByTestId('outcome').waitFor();
     if (name) { await sleep(1900); await shot(p, `${name}-resultado`); await sleep(2300); await shot(p, `${name}-verso`); }
@@ -179,12 +178,15 @@ async function uiGame() {
   let c = await listen(1);
   await t1.reload(); await t1.getByTestId('slot-label').waitFor();
   log('recarregar a página no meio da rodada mantém o estado');
-  assert.match(await place(1, 0, { answer: [c.title, c.artist] }), /TIME 1 acertou.*\+1 moeda/s);
+  assert.match(await place(1, slotFor(await years(1), c.y, true), { ok: true }), /TIME 1 acertou.*\+1 moeda/s);
   assert.equal(await coins(t1), '1');
   await next();
-  // R2: resposta errada → sem moeda.
+  // R2: 1ª jogada do TIME 2. O TIME 1 já tem moeda e a opção de roubar aparece; o TIME 2 não tem.
+  await btn(t1, 'APOSTAR E ROUBAR').waitFor(); await t1.getByText('Você tem 1 moeda').waitFor(); await shot(t1, '10-pode-roubar');
+  assert.ok(await btn(t1, 'APOSTAR E ROUBAR').isEnabled());
+  log('com 1 moeda, o adversário já pode roubar na 1ª jogada do outro time');
   c = await listen(2);
-  assert.match(await place(2, 0, { answer: ['zzzz', 'qqqq'] }), /sem moeda/);
+  assert.match(await place(2, slotFor(await years(2), c.y, true)), /sem moeda/);
   assert.equal(await coins(t2), '0');
   await next();
   // R3: pausa, troca de carta e resposta certa.
@@ -197,7 +199,7 @@ async function uiGame() {
   // R4: TIME 2 erra e o TIME 1 rouba com a moeda.
   c = await listen(2);
   const ys = await years(2);
-  if (ys[0] === c.y) throw new Error('Sorteio com ano igual ao da mesa; rode de novo.');
+  if (slotFor(ys, c.y, false) === undefined) throw new Error('Sorteio com ano igual ao da mesa; rode de novo.');
   const before = (await years(1)).length;
   assert.match(await place(2, slotFor(ys, c.y, false), { bet: true, name: '07-roubo' }), /TIME 1 roubou/);
   const after = await years(1);
@@ -288,7 +290,7 @@ async function protocolGame() {
     const r = await host.until((h) => h.state.round?.n === n && h.state.round, 'rodada');
     assert.ok(!seen.has(r.card.id), 'carta repetida'); seen.add(r.card.id);
     const p = r.team === 1 ? a : b, o = r.team === 1 ? b : a;
-    assert.ok(await o.act({ a: 'confirm' })); assert.ok(await p.act({ a: 'reveal', songOk: true, artistOk: true }));
+    assert.ok(await o.act({ a: 'confirm' })); assert.ok(await p.act({ a: 'judge', ok: true }));
     assert.equal(await dj.act({ a: 'scan', text: r.track.url }), undefined);
     assert.ok(await p.act({ a: 'listenDone' }), 'pulou os 10 s');
     assert.equal(await host.act({ a: 'listenDone' }), undefined);
@@ -303,9 +305,9 @@ async function protocolGame() {
     assert.equal(await pl.act({ a: 'confirm' }), undefined);
     // O que os times receberam até aqui não pode conter a carta.
     for (const t of [a, b]) for (const m of t.msgs) if (m.t === 'state' && m.state.round?.n === n) {
-      assert.ok(!m.state.round.card && !m.state.round.track && !m.state.round.suggest, 'vazou a carta para um time');
+      assert.ok(!m.state.round.card && !m.state.round.track && m.state.round.judged === null, 'vazou a carta para um time');
     }
-    assert.equal(await host.act({ a: 'reveal', songOk: false, artistOk: false }), undefined);
+    assert.equal(await host.act({ a: 'judge', ok: false }), undefined); assert.equal(await host.act({ a: 'reveal' }), undefined);
     for (const t of [a, b, host, dj]) t.msgs.length = 0;
   }
   assert.equal(host.state.winner, 1); assert.equal(host.state.teams[0].timeline.length, 10);

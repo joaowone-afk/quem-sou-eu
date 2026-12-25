@@ -19,7 +19,7 @@ export const FLIP_MS = 3_000;
 /** Folga para o Spotify abrir antes de os 10 s começarem. */
 export const SPOTIFY_LOAD_MS = 2_500;
 /** Depois de cada escolha de posição, tempo mínimo para o adversário apostar. */
-export const BET_WINDOW_MS = 5_000;
+export const BET_WINDOW_MS = 8_000;
 export const MAX_REPLAYS = 2;
 /** Uma carta não volta ao sorteio durante este número de partidas seguidas do mesmo host. */
 export const NO_REPEAT_MATCHES = 5;
@@ -34,12 +34,11 @@ export interface RoundResult {
   /** Time que ficou com a carta. */
   cardTo: TeamId | null;
   bet: boolean;
+  /** O host considerou certos a música e o artista. */
   coin: boolean;
-  songOk: boolean;
-  artistOk: boolean;
 }
 export interface HistoryEntry extends RoundResult {
-  n: number; team: TeamId; card: PublicCard; answer: { song: string; artist: string } | null;
+  n: number; team: TeamId; card: PublicCard;
 }
 export interface TeamView {
   id: TeamId; name: string; claimed: boolean; connected: boolean; coins: number; timeline: PublicCard[];
@@ -55,7 +54,6 @@ export interface RoundView {
   slot: number | null;
   /** Antes deste horário a posição ainda não pode ser confirmada. */
   confirmAt: number;
-  answered: boolean;
   /** Só host e time apostador recebem antes da revelação. */
   bet: boolean | null;
   canBet: boolean;
@@ -66,9 +64,8 @@ export interface RoundView {
   cardNumber: number | null;
   /** Host sempre; aparelho leitor só depois de escanear. */
   track: { url: string; uri: string } | null;
-  answer: { song: string; artist: string } | null;
-  /** Só o host: sugestão automática de validação. */
-  suggest: { song: boolean; artist: boolean } | null;
+  /** Só o host: o time falou música e artista certos? null = ainda não julgou. */
+  judged: boolean | null;
   result: RoundResult | null;
 }
 export interface GameView {
@@ -96,9 +93,8 @@ export type Action =
   | { a: 'start' } | { a: 'round' } | { a: 'pause' } | { a: 'resume' } | { a: 'end' } | { a: 'rematch' }
   | { a: 'free'; role: JoinRole }
   | { a: 'skipScan' } | { a: 'swapCard' }
-  | { a: 'reveal'; songOk: boolean; artistOk: boolean }
+  | { a: 'judge'; ok: boolean } | { a: 'reveal' }
   | { a: 'scan'; text: string } | { a: 'opened' } | { a: 'replay' } | { a: 'playIssue' } | { a: 'listenDone' }
-  | { a: 'answer'; song: string; artist: string }
   | { a: 'slot'; slot: number } | { a: 'confirm' } | { a: 'bet' };
 
 export type ClientMsg =

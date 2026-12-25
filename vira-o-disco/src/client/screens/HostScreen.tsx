@@ -130,7 +130,7 @@ function CardStage({ view, r, room }: { view: GameView; r: RoundView; room: Room
         <Ring size={180} progress={Math.min(1, left / 10_000)}>{Math.max(0, Math.min(10, Math.ceil(left / 1000)))}</Ring>
         <p className="font-semibold" role="status">{now < r.listenStartsAt ? 'QR lido. Abrindo o Spotify…' : over ? 'Tempo! Peça para pausar a música.' : 'Tocando'}</p>
       </div>
-    ) : <MusicCard url={view.phase === 'scan' ? r.track?.url : null} number={r.cardNumber} card={r.card} flipped={revealed || peek} width={view.phase === 'scan' || revealed || peek ? 250 : 130} />}
+    ) : <MusicCard url={view.phase === 'scan' ? r.track?.url : null} number={r.cardNumber} card={r.card} flipped={revealed || peek} width={view.phase === 'scan' || revealed || peek ? 250 : 96} />}
 
     {view.phase === 'scan' && <p className="text-center text-haze">Mostre a carta para {r.scanner === 'dj' ? 'o DJ' : team.name} escanear.</p>}
     {r.playIssue && view.phase === 'listen' && <p className="rounded-2xl bg-white px-4 py-3 text-center font-semibold text-night">O Spotify não tocou. Toque neste aparelho ou troque a carta.</p>}
@@ -146,38 +146,32 @@ function CardStage({ view, r, room }: { view: GameView; r: RoundView; room: Room
     {peek && !revealed && <p className="text-center text-sm text-gold">Só você deve ver o verso.</p>}
 
     {view.phase === 'place' && (
-      <p className="text-center" role="status">{r.slot === null ? `${team.name} está escolhendo a posição.` : `Posição provisória: ${slotLabel(team.timeline, r.slot)}.`}{r.answered && <b className="block text-gold">Resposta recebida para validar.</b>}</p>
+      <p className="text-center" role="status">{r.slot === null ? `${team.name} está escolhendo a posição.` : `Posição provisória: ${slotLabel(team.timeline, r.slot)}.`}</p>
     )}
-    {view.phase === 'review' && <Review view={view} r={r} room={room} />}
+    {view.phase === 'review' && <p className="text-center font-semibold">Posição confirmada: {slotLabel(team.timeline, r.slot!)}</p>}
+    {(view.phase === 'place' || view.phase === 'review') && <Judge view={view} r={r} room={room} />}
+    {view.phase === 'review' && (
+      <BottomBar><Button tone="magenta" disabled={busy || view.paused || r.judged === null} onClick={() => act({ a: 'reveal' })}>{r.judged === null ? 'MARQUE ACERTOU OU ERROU' : 'REVELAR CARTA'}</Button></BottomBar>
+    )}
     {revealed && <Result view={view} r={r} />}
   </>);
 }
 
-/** O host confere música/artista; a posição é validada pelo servidor. */
-function Review({ view, r, room }: { view: GameView; r: RoundView; room: RoomConn }) {
-  const [song, setSong] = useState(r.suggest?.song ?? false);
-  const [artist, setArtist] = useState(r.suggest?.artist ?? false);
+/** O time fala em voz alta; o host confere e decide. A posição é validada pelo servidor. */
+function Judge({ view, r, room }: { view: GameView; r: RoundView; room: RoomConn }) {
+  const [show, setShow] = useState(false);
   const team = view.teams[r.team - 1];
-  const row = (label: string, said: string, ok: boolean, set: (v: boolean) => void) => (
-    <div className="flex items-center gap-3">
-      <div className="min-w-0 flex-1"><p className="text-sm text-haze">{label}</p><p className="font-semibold [overflow-wrap:anywhere]">{said}</p></div>
-      <div className="flex shrink-0 gap-2" role="group" aria-label={`Validar ${label.toLowerCase()}`}>
-        <Button small tone={ok ? 'hit' : 'ghost'} aria-pressed={ok} onClick={() => set(true)}>Certo</Button>
-        <Button small tone={!ok ? 'miss' : 'ghost'} aria-pressed={!ok} onClick={() => set(false)}>Errado</Button>
-      </div>
-    </div>
-  );
+  const off = room.busy || view.paused;
   return (
-    <div className="space-y-4">
-      <p className="text-center font-semibold">Posição confirmada: {slotLabel(team.timeline, r.slot!)}</p>
-      {r.answer ? (
-        <div className="space-y-3 rounded-2xl border border-groove p-3">
-          {row('Música', r.answer.song, song, setSong)}
-          {row('Artista', r.answer.artist, artist, setArtist)}
-          <p className="text-sm text-haze">A marcação inicial é automática. Use “Espiar verso” para conferir e corrija se precisar.</p>
-        </div>
-      ) : <p className="text-center text-haze">O time não respondeu música e artista.</p>}
-      <BottomBar><Button tone="magenta" disabled={room.busy || view.paused} onClick={() => room.act({ a: 'reveal', songOk: song, artistOk: artist })}>REVELAR CARTA</Button></BottomBar>
+    <div className="space-y-3 rounded-2xl border border-groove p-3">
+      <p className="text-center font-semibold">{team.name} falou a música e o artista certos?</p>
+      <button type="button" onClick={() => setShow(!show)} aria-expanded={show} className="min-h-14 w-full rounded-xl bg-night px-3 py-2 text-center">
+        {show ? <><span className="block font-semibold">{r.card!.title}</span><span className="block text-sm text-haze">{r.card!.artist}</span></> : <span className="text-sm text-haze">Toque para ver a resposta (só você)</span>}
+      </button>
+      <div className="grid grid-cols-2 gap-3" role="group" aria-label="Música e artista">
+        <Button tone={r.judged === true ? 'hit' : 'ghost'} aria-pressed={r.judged === true} disabled={off} onClick={() => room.act({ a: 'judge', ok: true })}>ACERTOU<span className="block font-sans text-sm font-medium">+1 moeda</span></Button>
+        <Button tone={r.judged === false ? 'miss' : 'ghost'} aria-pressed={r.judged === false} disabled={off} onClick={() => room.act({ a: 'judge', ok: false })}>ERROU<span className="block font-sans text-sm font-medium">sem moeda</span></Button>
+      </div>
     </div>
   );
 }
@@ -188,7 +182,7 @@ function Result({ view, r }: { view: GameView; r: RoundView }) {
   return (
     <div className="space-y-1 text-center" data-testid="outcome">
       <p className="font-display font-extrabold">{res.outcome === 'kept' ? `${name(r.team)} acertou a posição` : res.outcome === 'stolen' ? `${name(res.cardTo!)} roubou a carta` : `${name(r.team)} errou: carta descartada`}</p>
-      {r.answer && <p className="text-haze">{res.coin ? 'Música e artista certos: +1 moeda' : `Música ${res.songOk ? 'certa' : 'errada'}, artista ${res.artistOk ? 'certo' : 'errado'}: sem moeda`}</p>}
+      <p className={res.coin ? 'text-gold' : 'text-haze'}>{res.coin ? `Música e artista certos: +1 moeda para ${name(r.team)}` : 'Música e artista: sem moeda'}</p>
       {res.bet && <p className="text-gold">{res.correct ? 'Aposta perdida' : 'Aposta vencedora'}: 1 moeda consumida</p>}
     </div>
   );

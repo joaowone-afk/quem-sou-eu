@@ -1,6 +1,6 @@
 import { DurableObject } from 'cloudflare:workers';
 import { NO_REPEAT_MATCHES, type Action, type Card, type ClientMsg, type JoinRole, type Role, type ServerMsg } from '../shared/types';
-import { GameError, apply, createState, join, lobbyView, needsCard, roleOf, viewFor, type Effect, type State } from './game';
+import { GameError, apply, createState, join, lobbyView, cardsNeeded, roleOf, viewFor, type Effect, type State } from './game';
 import type { Env } from './index';
 
 const TTL_MS = 24 * 3600_000; // salas paradas por 24 h são apagadas
@@ -109,11 +109,13 @@ export class MusicRoom extends DurableObject<Env> {
     const next = structuredClone(s);
     let fx: Effect[];
     try {
-      const card = role === 'host' && needsCard(act) && s.winner === null ? await this.draw(next) : undefined;
       if (act.a === 'start' && (!this.online().has('team1') || !this.online().has('team2'))) {
         throw new GameError('Os dois times precisam estar conectados.');
       }
-      fx = apply(next, role, act, { now: Date.now(), card, newId: () => crypto.randomUUID() });
+      const cards: Card[] = [];
+      const need = role === 'host' && s.winner === null ? cardsNeeded(act) : 0;
+      while (cards.length < need) cards.push(await this.draw(next, cards.map((c) => c.id)));
+      fx = apply(next, role, act, { now: Date.now(), cards, newId: () => crypto.randomUUID() });
     } catch (e) {
       if (e instanceof GameError) return e.message;
       console.error('act', act.a, e);
@@ -129,7 +131,7 @@ export class MusicRoom extends DurableObject<Env> {
    * Sorteia fora das cartas desta partida e das NO_REPEAT_MATCHES anteriores do host, em
    * qualquer sala. Se faltarem cartas (partidas longuíssimas), libera primeiro as mais antigas.
    */
-  private async draw(s: State): Promise<Card> {
+  private async draw(s: State, taken: string[] = []): Promise<Card> {
     const query = (exclude: string[], matches: number) => this.env.DB.prepare(
       `SELECT id, number, title, artist, year, genre, spotify_url AS spotifyUrl, spotify_uri AS spotifyUri
        FROM cards WHERE active = 1
@@ -138,7 +140,7 @@ export class MusicRoom extends DurableObject<Env> {
            SELECT match_id FROM card_plays WHERE host_id = ?2 AND match_id <> ?3
            GROUP BY match_id ORDER BY MAX(played_at) DESC LIMIT ?4))
        ORDER BY RANDOM() LIMIT 1`,
-    ).bind(JSON.stringify(exclude), s.hostId, s.matchId, matches).first<Card>();
+    ).bind(JSON.stringify([...exclude, ...taken]), s.hostId, s.matchId ?? '', matches).first<Card>();
     for (let n = NO_REPEAT_MATCHES; n >= 0; n--) {
       const card = await query(s.usedIds, n);
       if (card) return card;

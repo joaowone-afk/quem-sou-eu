@@ -1,6 +1,6 @@
 # VIRA O DISCO
 
-Jogo multiplayer de linha do tempo musical para celulares, no navegador. O host mostra uma carta com QR Code, o time da vez ouve 10 segundos no Spotify e decide onde a música entra na linha do tempo. Quem acerta música e artista ganha moedas, e as moedas servem para roubar cartas do adversário. O primeiro time com 10 cartas vence.
+Jogo multiplayer de linha do tempo musical para celulares, no navegador. O host mostra uma carta com QR Code, o time da vez ouve 10 segundos no Spotify e decide onde a música entra na linha do tempo. Quem fala a música e o artista certos ganha moedas, e as moedas servem para roubar cartas do adversário. O primeiro time com 10 cartas vence.
 
 - **Aparelhos:** 1 host + TIME 1 + TIME 2. Um 4º aparelho, o **DJ**, é opcional.
 - **Frontend:** React, TypeScript, Vite, Tailwind CSS, Framer Motion
@@ -54,14 +54,15 @@ Defina `CUSTOM_DOMAIN=jogo.seudominio.com.br` no `.env` (ou nas variáveis de bu
 1. O host toca em **CRIAR PARTIDA** e mostra o QR Code. Cada time escaneia e escolhe a vaga; um time ocupado fica bloqueado.
 2. O host inicia a partida e a rodada. O servidor sorteia a carta.
 3. O time da vez (ou o DJ) escaneia a carta. Aparece **VIRE O CELULAR!** e o Spotify abre.
-4. Depois de 10 segundos, o time volta, responde música e artista (opcional) e escolhe a posição.
-5. O adversário vê a posição provisória e pode **APOSTAR E ROUBAR**. A posição só pode ser confirmada 5 segundos depois da última mudança, para dar tempo de apostar.
-6. O host confere a resposta e revela a carta. A posição, a aposta e quem leva a carta são decididas pelo servidor.
+4. Depois de 10 segundos, o time fala em voz alta a música e o artista e escolhe a posição.
+5. O adversário vê a posição provisória e pode **APOSTAR E ROUBAR**. A posição só pode ser confirmada 8 segundos depois da última mudança, para dar tempo de apostar.
+6. O host marca se o time acertou música e artista (vale 1 moeda) e revela a carta. A posição, a aposta e quem leva a carta são decididas pelo servidor.
 
 Decisões para os casos que as regras não cobriam:
 
 - **Anos iguais** valem dos dois lados da carta.
-- **Primeira carta** do time vale em qualquer posição, então não aceita aposta.
+- **Carta inicial:** cada time começa com uma carta aberta, que conta para as 10. Assim toda jogada pode ser errada e apostada, desde a primeira.
+- **Quem tem moeda pode apostar** a qualquer momento da jogada adversária, até a posição ser confirmada.
 - **A aposta é secreta** para o time da vez até a revelação. O host sempre a vê.
 - **Trocar carta** (faixa que não toca) devolve a aposta e mantém a vez.
 - **Cartas não se repetem por 5 partidas seguidas** do mesmo celular host, mesmo em salas novas. Para mudar: `NO_REPEAT_MATCHES` em `src/shared/types.ts`. Limpar os dados do navegador do host zera essa memória.

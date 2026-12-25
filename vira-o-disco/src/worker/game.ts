@@ -8,7 +8,6 @@ import {
   type Action, type Card, type GameView, type HistoryEntry, type JoinRole, type LobbyView,
   type Phase, type PublicCard, type Role, type RoundResult, type TeamId,
 } from '../shared/types';
-import { artistMatches, songMatches } from './match-text';
 
 export class GameError extends Error {}
 const fail = (msg: string): never => { throw new GameError(msg); };
@@ -18,7 +17,8 @@ export interface Round {
   n: number; team: TeamId; card: Card;
   listenStartsAt: number; listenEndsAt: number; opened: boolean; replays: number; playIssue: boolean;
   slot: number | null; confirmAt: number;
-  answer: { song: string; artist: string } | null;
+  /** Resposta falada em voz alta: quem decide é o host. */
+  judged: boolean | null;
   bet: boolean;
   result: RoundResult | null;
 }
@@ -79,10 +79,10 @@ export function trackId(text: string): string | null {
   return /^\s*(?:https:\/\/open\.spotify\.com\/(?:intl-[a-z-]+\/)?track\/|spotify:track:)([A-Za-z0-9]{22})(?:[?#/].*)?\s*$/.exec(text)?.[1] ?? null;
 }
 
-/** Ações que precisam de uma carta nova do banco. O chamador sorteia e passa em `ctx.card`. */
-export const needsCard = (a: Action) => a.a === 'round' || a.a === 'swapCard';
+/** Quantas cartas novas a ação consome. O chamador sorteia e passa em `ctx.cards`. */
+export const cardsNeeded = (a: Action) => (a.a === 'start' ? 2 : a.a === 'round' || a.a === 'swapCard' ? 1 : 0);
 
-export interface Ctx { now: number; card?: Card; newId?: () => string }
+export interface Ctx { now: number; cards?: Card[]; newId?: () => string }
 export type Effect =
   | { e: 'matchStarted' } | { e: 'cardDrawn'; cardId: string } | { e: 'roundDone'; entry: HistoryEntry } | { e: 'matchEnded' } | { e: 'freed'; role: JoinRole };
 
@@ -92,7 +92,7 @@ const scannerRole = (s: State, r: Round): Role => (s.djToken ? 'dj' : teamRole(r
 function newRound(n: number, team: TeamId, card: Card): Round {
   return {
     n, team, card, listenStartsAt: 0, listenEndsAt: 0, opened: false, replays: 0, playIssue: false,
-    slot: null, confirmAt: 0, answer: null, bet: false, result: null,
+    slot: null, confirmAt: 0, judged: null, bet: false, result: null,
   };
 }
 
@@ -115,10 +115,9 @@ function finish(s: State, reason: 'target' | 'host') {
 }
 
 function betBlock(s: State, r: Round): string | null {
-  if (s.phase !== 'listen' && s.phase !== 'place') return 'As apostas abrem quando a música tocar.';
+  if (s.phase !== 'scan' && s.phase !== 'listen' && s.phase !== 'place') return 'As apostas desta rodada já fecharam.';
   if (r.bet) return 'Esta rodada já tem uma aposta.';
   if (s.teams[other(r.team)].coins < 1) return 'Você precisa de 1 moeda para apostar.';
-  if (s.teams[r.team].timeline.length === 0) return 'A primeira carta do adversário não pode ser errada: sem apostas.';
   return null;
 }
 
@@ -138,19 +137,26 @@ export function apply(s: State, role: Role, act: Action, ctx: Ctx): Effect[] {
 
   switch (act.a) {
     // ───────── controles do host ─────────
-    case 'start':
+    case 'start': {
       host(); phase('lobby');
       if (!s.teams[1].token || !s.teams[2].token) fail('Os dois times precisam estar conectados.');
       s.matchId = ctx.newId!();
       s.startedAt = now;
       s.phase = 'ready';
-      return [{ e: 'matchStarted' }];
+      // Cada time começa com uma carta aberta: assim toda jogada pode ser errada, e apostada.
+      const [c1, c2] = ctx.cards ?? [];
+      if (!c1 || !c2) return fail('Sem cartas para sortear.');
+      s.teams[1].timeline = [c1];
+      s.teams[2].timeline = [c2];
+      s.usedIds.push(c1.id, c2.id);
+      return [{ e: 'matchStarted' }, { e: 'cardDrawn', cardId: c1.id }, { e: 'cardDrawn', cardId: c2.id }];
+    }
 
     case 'round': {
       host(); phase('ready', 'reveal');
       if (s.winner !== null) { s.phase = 'ended'; return []; }
       const prev = s.round;
-      const card = ctx.card ?? fail('Sem carta para sortear.');
+      const card = ctx.cards?.[0] ?? fail('Sem carta para sortear.');
       s.round = newRound(prev ? prev.n + 1 : 1, prev ? other(prev.team) : s.starter, card);
       s.usedIds.push(card.id);
       s.phase = 'scan';
@@ -160,7 +166,7 @@ export function apply(s: State, role: Role, act: Action, ctx: Ctx): Effect[] {
     case 'swapCard': {
       host(); phase('scan', 'listen', 'place');
       const r = round();
-      const card = ctx.card ?? fail('Sem carta para sortear.');
+      const card = ctx.cards?.[0] ?? fail('Sem carta para sortear.');
       // Mesma rodada e mesmo time; uma aposta em aberto é devolvida.
       s.round = newRound(r.n, r.team, card);
       s.usedIds.push(card.id);
@@ -173,14 +179,18 @@ export function apply(s: State, role: Role, act: Action, ctx: Ctx): Effect[] {
       beginListen(s, round(), now);
       return [];
 
+    case 'judge':
+      host(); phase('listen', 'place', 'review');
+      round().judged = act.ok === true;
+      return [];
+
     case 'reveal': {
       host(); phase('review');
       const r = round();
+      if (typeof r.judged !== 'boolean') fail('Diga se o time acertou a música e o artista.');
       const opp = other(r.team);
       const correct = slotIsCorrect(s.teams[r.team].timeline, r.slot!, r.card.year);
-      const songOk = !!r.answer && act.songOk === true;
-      const artistOk = !!r.answer && act.artistOk === true;
-      const coin = songOk && artistOk;
+      const coin = r.judged === true;
       let cardTo: TeamId | null = null;
       if (correct) {
         s.teams[r.team].timeline.splice(r.slot!, 0, r.card);
@@ -194,10 +204,10 @@ export function apply(s: State, role: Role, act: Action, ctx: Ctx): Effect[] {
       if (coin) s.teams[r.team].coins += 1;
       if (r.bet) s.teams[opp].coins -= 1;
       r.result = {
-        correct, coin, songOk, artistOk, bet: r.bet, cardTo,
+        correct, coin, bet: r.bet, cardTo,
         outcome: correct ? 'kept' : r.bet ? 'stolen' : 'discarded',
       };
-      const entry: HistoryEntry = { ...r.result, n: r.n, team: r.team, card: pub(r.card), answer: r.answer };
+      const entry: HistoryEntry = { ...r.result, n: r.n, team: r.team, card: pub(r.card) };
       s.history.push(entry);
       s.phase = 'reveal';
       const fx: Effect[] = [{ e: 'roundDone', entry }];
@@ -298,17 +308,6 @@ export function apply(s: State, role: Role, act: Action, ctx: Ctx): Effect[] {
       return [];
     }
 
-    case 'answer': {
-      phase('place');
-      const r = active();
-      if (r.answer) fail('A resposta desta rodada já foi enviada.');
-      const song = String(act.song ?? '').trim().slice(0, 80);
-      const artist = String(act.artist ?? '').trim().slice(0, 80);
-      if (!song || !artist) fail('Preencha a música e o artista.');
-      r.answer = { song, artist };
-      return [];
-    }
-
     case 'slot': {
       phase('place');
       const r = active();
@@ -374,16 +373,14 @@ export function viewFor(s: State, role: Role, online: Set<Role>, now: number): G
       n: r.n, team: r.team, scanner: scan,
       listenStartsAt: r.listenStartsAt, listenEndsAt: r.listenEndsAt,
       replaysLeft: MAX_REPLAYS - r.replays, playIssue: r.playIssue,
-      slot: r.slot, confirmAt: r.confirmAt, answered: !!r.answer,
+      slot: r.slot, confirmAt: r.confirmAt,
       bet: revealed || isHost || isBettor ? r.bet : null,
       canBet: isBettor && !block && s.pausedAt === null, betBlock: block,
       card: revealed || isHost ? pub(r.card) : null,
       cardNumber: isHost ? r.card.number : null,
       track: isHost || (role === scan && s.phase === 'listen')
         ? { url: r.card.spotifyUrl, uri: r.card.spotifyUri } : null,
-      answer: revealed || isHost || role === teamRole(r.team) ? r.answer : null,
-      suggest: isHost && r.answer
-        ? { song: songMatches(r.answer.song, r.card.title), artist: artistMatches(r.answer.artist, r.card.artist) } : null,
+      judged: isHost ? r.judged ?? null : null,
       result: r.result,
     };
   }

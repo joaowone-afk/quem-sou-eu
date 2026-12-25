@@ -62,15 +62,15 @@ export function QR({ text, label }: { text: string; label: string }) {
   );
 }
 
-export function Coins({ n, reserved }: { n: number; reserved?: boolean }) {
+export function Coins({ n, reserved, big, label }: { n: number; reserved?: boolean; big?: boolean; label?: boolean }) {
   return (
-    <span className="inline-flex items-center gap-1.5 font-display text-sm font-bold text-gold" aria-label={`${n} moedas`}>
+    <span className={`inline-flex shrink-0 items-center gap-1.5 font-display font-bold text-gold ${big ? 'text-xl' : 'text-sm'}`} aria-label={`${n} moedas`}>
       <motion.span
         key={n}
         initial={{ rotateY: 0, scale: 1.7 }} animate={{ rotateY: 720, scale: 1 }} transition={{ duration: 0.9 }}
-        className="grid size-5 place-items-center rounded-full border-2 border-[#a87600] bg-gold text-[10px] text-night" aria-hidden
+        className={`grid place-items-center rounded-full border-2 border-[#a87600] bg-gold text-night ${big ? 'size-8 text-base' : 'size-5 text-[10px]'}`} aria-hidden
       >♪</motion.span>
-      <span data-testid="coins">{n}</span>
+      <span data-testid={label ? undefined : 'coins'}>{n}</span>{(big || label) && <span className="font-sans text-sm font-semibold">{n === 1 ? 'moeda' : 'moedas'}</span>}
       {reserved && <span className="font-sans text-xs font-medium text-white">1 reservada</span>}
     </span>
   );
