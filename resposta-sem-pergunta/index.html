@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Resposta Sem Pergunta</title>
+<meta name="claude:search" content="Jogo de tabuleiro em português para 2 a 8 jogadores no mesmo aparelho. Uma pergunta fica escondida em espaços numerados; na sua vez, cada um tenta adivinhar uma palavra e pode arriscar a resposta final. Quanto menos palavras usadas, mais casas o peão avança. Visual azul-cobalto e amarelo, parecido com jogos de forca e programas de adivinhar a frase.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;700;900&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<main id="home" hidden>
+  <div class="art" id="homeArt"></div>
+  <div class="intro">
+    <h1>Resposta Sem Pergunta</h1>
+    <p>Descubra a pergunta escondida, palavra por palavra, e responda antes dos outros.</p>
+    <button class="btn main" data-a="new">Novo jogo</button>
+    <button class="btn" data-a="continue" id="btnContinue">Continuar partida</button>
+    <button class="btn line" data-a="rules">Como se joga</button>
+  </div>
+</main>
+
+<main id="setup" hidden>
+  <header class="bar"><button class="btn line small" data-a="home">Voltar</button><h2>Montar a partida</h2></header>
+  <div class="cols">
+    <section>
+      <h3>Jogadores</h3>
+      <p>De 2 a 8, na ordem em que vão jogar. Toque no peão para trocar a cor.</p>
+      <div id="list"></div>
+      <button class="btn line" data-a="add" id="btnAdd">Adicionar jogador</button>
+    </section>
+    <section>
+      <h3 id="lblSize">Tabuleiro</h3>
+      <div class="opts" id="sizeOpts" role="group" aria-labelledby="lblSize"></div>
+      <button class="btn main" data-a="begin">Iniciar partida</button>
+    </section>
+  </div>
+</main>
+
+<main id="game" hidden>
+  <header class="bar">
+    <h2>Resposta Sem Pergunta</h2>
+    <button class="btn line small icon" data-a="sound" id="btnSound"></button>
+    <button class="btn line small" data-a="menu">Menu</button>
+  </header>
+  <div class="scroll" id="mid">
+    <section class="phrase">
+      <div class="count"><span id="total"></span><span id="worth"></span></div>
+      <div id="tiles" role="group" aria-label="Palavras da frase secreta"></div>
+    </section>
+    <section class="track">
+      <div id="scores"></div>
+      <div id="board"></div>
+    </section>
+  </div>
+  <section id="dock" aria-label="Sua jogada">
+    <p id="msg" role="status"></p>
+    <div class="who"><span id="whoPawn"></span><div><small>Vez de</small><h2 id="whoName"></h2></div></div>
+    <div class="play">
+      <div class="pick" id="pick" role="group" aria-label="Posição da palavra">
+        <button data-a="prev" aria-label="Posição livre anterior">‹</button>
+        <output id="pickOut"></output>
+        <button data-a="next" aria-label="Próxima posição livre">›</button>
+      </div>
+      <label id="lblText" for="text"></label>
+      <input id="text" type="text" maxlength="60" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done">
+      <div class="acts" id="acts"></div>
+    </div>
+  </section>
+</main>
+
+<div id="stage" hidden></div>
+<main id="win" hidden></main>
+
+<dialog id="dlgRules" aria-labelledby="rulesTitle">
+  <h2 id="rulesTitle">Como se joga</h2>
+  <ol>
+    <li>Existe uma pergunta escondida. Você só vê quantas palavras ela tem.</li>
+    <li>Na sua vez, escolha uma posição, digite a palavra que acha que está ali e confirme. É <b>uma tentativa por turno</b>.</li>
+    <li><b>Errou:</b> a posição fica bloqueada, a palavra certa não aparece e a vez passa.</li>
+    <li><b>Acertou:</b> a palavra aparece para todos. Tente a resposta final ou passe a vez.</li>
+    <li>A <b>resposta final</b> é a resposta da pergunta, não a frase. Você pode arriscar a qualquer momento da sua vez, uma vez por turno. Se errar, a vez passa.</li>
+  </ol>
+  <h3>Quantas casas você anda</h3>
+  <p class="sum"><b>10</b> palavras na frase, menos <b>3</b> usadas, dá <b>7</b> casas</p>
+  <p>Toda posição escolhida conta como usada, certa ou errada. Tentar a resposta final não conta.</p>
+  <h3>Conferência</h3>
+  <p>Acentos e maiúsculas não importam. A palavra precisa ser exata; a resposta final perdoa um pequeno erro de digitação.</p>
+  <p>Vence quem chegar primeiro ao fim do tabuleiro. Não é preciso tirar o número exato.</p>
+  <button class="btn main" data-a="close">Entendi</button>
+</dialog>
+
+<dialog id="dlgMenu" aria-labelledby="menuTitle">
+  <h2 id="menuTitle">Menu</h2>
+  <button class="btn main" data-a="close">Voltar ao jogo</button>
+  <button class="btn" data-a="rules">Como se joga</button>
+  <button class="btn" data-a="restart">Reiniciar partida</button>
+  <button class="btn" data-a="home">Ir para o início</button>
+  <p>A partida fica guardada neste aparelho.</p>
+</dialog>
+
+<dialog id="dlgAsk" aria-labelledby="askTitle">
+  <h2 id="askTitle"></h2>
+  <p id="askText"></p>
+  <button class="btn main" data-a="askYes" id="askYes"></button>
+  <button class="btn" data-a="close">Cancelar</button>
+</dialog>
+
+<script src="cards.js"></script>
+<script src="engine.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
