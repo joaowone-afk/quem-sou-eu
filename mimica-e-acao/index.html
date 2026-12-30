@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mímica & Ação</title>
+<meta name="claude:search" content="Jogo de tabuleiro de mímica em português para 2 a 6 equipes no mesmo aparelho. As equipes sorteiam cartas por cor, fazem mímica contra o cronômetro e movem peões por um percurso de 40, 80 ou 120 casas com casas especiais. Visual de caixa de jogo de festa, amarelo, com um mímico ilustrado. Jogo de adivinhação, charadas, party game.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800;900&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<main id="home" hidden>
+  <div class="poster">
+    <div class="art" id="homeArt"></div>
+    <div class="intro">
+      <h1>Mímica<br>&amp; Ação</h1>
+      <p>De 2 a 6 equipes, um aparelho só e nenhuma palavra.</p>
+      <button class="btn red big" data-a="new">Novo jogo</button>
+      <button class="btn ink" data-a="continue" id="btnContinue">Continuar partida</button>
+      <button class="btn plain" data-a="rules">Como se joga</button>
+    </div>
+  </div>
+</main>
+
+<main id="setup" hidden>
+  <header class="bar"><button class="btn plain small" data-a="home">Voltar</button><h2>Montar a partida</h2></header>
+  <div class="setup">
+    <section>
+      <div class="row"><h3>Equipes</h3>
+        <div class="stepper"><button data-a="lessTeams" id="lessTeams" aria-label="Remover uma equipe">−</button><output id="teamCount"></output><button data-a="moreTeams" id="moreTeams" aria-label="Adicionar uma equipe">+</button></div>
+      </div>
+      <p class="hint">Toque no ícone para trocar a cor. Os jogadores são opcionais: se você cadastrar, o jogo avisa de quem é a vez de fazer a mímica.</p>
+      <div id="teamList"></div>
+      <button class="btn plain" data-a="moreTeams" id="addTeam">Adicionar equipe</button>
+    </section>
+    <section>
+      <h3 id="lblSize">Tabuleiro</h3>
+      <div class="opts" id="sizeOpts" role="group" aria-labelledby="lblSize"></div>
+      <h3 id="lblTime">Tempo de cada rodada</h3>
+      <div class="opts" id="timeOpts" role="group" aria-labelledby="lblTime"></div>
+      <button class="btn red big" data-a="begin">Iniciar partida</button>
+    </section>
+  </div>
+</main>
+
+<main id="game" hidden>
+  <header class="bar">
+    <h2>Mímica &amp; Ação</h2>
+    <button class="icon" data-a="sound" id="btnSound"></button>
+    <button class="btn plain small" data-a="rules">Regras</button>
+    <button class="btn plain small" data-a="menu">Menu</button>
+  </header>
+  <div class="table">
+    <div id="board" tabindex="0" aria-label="Tabuleiro"></div>
+    <aside>
+      <div id="scores"></div>
+      <div id="panel" aria-live="polite"></div>
+    </aside>
+  </div>
+</main>
+
+<div id="stage" hidden></div>
+<main id="win" hidden></main>
+
+<dialog id="dlgRules" aria-labelledby="rulesTitle">
+  <h2 id="rulesTitle">Como se joga</h2>
+  <ol>
+    <li>Na vez da equipe, uma pessoa pega o aparelho e revela a carta sem mostrar a ninguém. A categoria é a cor da casa onde está o peão.</li>
+    <li>Ela toca em <b>Começar</b> e faz a mímica. Só a própria equipe tenta adivinhar.</li>
+    <li>Acertou dentro do tempo, o peão anda. Errou ou o tempo acabou, fica onde está.</li>
+    <li>Vence a primeira equipe a alcançar a chegada. Não é preciso tirar o número exato.</li>
+  </ol>
+  <h3>Quanto o peão anda</h3>
+  <ul class="steps"><li><b>3</b> carta fácil</li><li><b>4</b> carta média</li><li><b>6</b> carta difícil</li><li><b>+1</b> acerto na primeira metade do tempo</li></ul>
+  <h3>Quem faz a mímica não pode</h3>
+  <p>Falar, fazer sons, escrever ou desenhar, apontar letras nem usar objetos para dar pistas. Só gestos, corpo e expressões do rosto.</p>
+  <h3>Categorias</h3>
+  <ul class="legend" id="rulesCats"></ul>
+  <h3>Casas especiais</h3>
+  <ul class="legend" id="rulesSp"></ul>
+  <p>O efeito vale quando a equipe para na casa depois de um acerto. Se um efeito levar o peão a outra casa especial, os efeitos de Bônus, Retorno, Troca e Surpresa não se repetem; Desafio e Turbo valem para quem começar a vez ali.</p>
+  <p>Cada rodada permite trocar a carta uma vez antes de começar, caso a pessoa não conheça a palavra.</p>
+  <button class="btn red" data-a="close">Entendi</button>
+</dialog>
+
+<dialog id="dlgMenu" aria-labelledby="menuTitle">
+  <h2 id="menuTitle">Menu</h2>
+  <button class="btn red" data-a="close">Voltar ao jogo</button>
+  <button class="btn plain" data-a="rules">Regras</button>
+  <button class="btn plain" data-a="restart">Reiniciar partida</button>
+  <button class="btn plain" data-a="home">Ir para o menu inicial</button>
+  <p class="hint">A partida fica guardada neste aparelho.</p>
+</dialog>
+
+<dialog id="dlgAsk" aria-labelledby="askTitle">
+  <h2 id="askTitle"></h2>
+  <p id="askText"></p>
+  <button class="btn red" data-a="askYes" id="askYes"></button>
+  <button class="btn plain" data-a="close">Cancelar</button>
+</dialog>
+
+<script src="cards.js"></script>
+<script src="engine.js"></script>
+<script src="art.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
