@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Resposta Sem Pergunta</title>
-<meta name="claude:search" content="Jogo de tabuleiro em português para 2 a 8 jogadores no mesmo aparelho. Uma pergunta fica escondida em espaços numerados; na sua vez, cada um tenta adivinhar uma palavra e pode arriscar a resposta final. Quanto menos palavras usadas, mais casas o peão avança. Visual azul-cobalto e amarelo, parecido com jogos de forca e programas de adivinhar a frase.">
+<meta name="claude:search" content="Jogo de tabuleiro em português para 2 a 8 jogadores no mesmo aparelho. Uma pergunta fica escondida em cartas viradas; na sua vez, cada um toca em uma carta, revela uma palavra e tenta adivinhar a resposta. Quem acerta avança uma casa por palavra ainda escondida. Visual azul-cobalto e amarelo, parecido com jogos de forca e programas de adivinhar a frase.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;700;900&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -14,7 +14,7 @@
   <div class="art" id="homeArt"></div>
   <div class="intro">
     <h1>Resposta Sem Pergunta</h1>
-    <p>Descubra a pergunta escondida, palavra por palavra, e responda antes dos outros.</p>
+    <p>Revele uma palavra da pergunta por vez e adivinhe a resposta antes dos outros.</p>
     <button class="btn main" data-a="new">Novo jogo</button>
     <button class="btn" data-a="continue" id="btnContinue">Continuar partida</button>
     <button class="btn line" data-a="rules">Como se joga</button>
@@ -58,11 +58,6 @@
     <p id="msg" role="status"></p>
     <div class="who"><span id="whoPawn"></span><div><small>Vez de</small><h2 id="whoName"></h2></div></div>
     <div class="play">
-      <div class="pick" id="pick" role="group" aria-label="Posição da palavra">
-        <button data-a="prev" aria-label="Posição livre anterior">‹</button>
-        <output id="pickOut"></output>
-        <button data-a="next" aria-label="Próxima posição livre">›</button>
-      </div>
       <label id="lblText" for="text"></label>
       <input id="text" type="text" maxlength="60" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done">
       <div class="acts" id="acts"></div>
@@ -76,17 +71,14 @@
 <dialog id="dlgRules" aria-labelledby="rulesTitle">
   <h2 id="rulesTitle">Como se joga</h2>
   <ol>
-    <li>Existe uma pergunta escondida. Você só vê quantas palavras ela tem.</li>
-    <li>Na sua vez, escolha uma posição, digite a palavra que acha que está ali e confirme. É <b>uma tentativa por turno</b>.</li>
-    <li><b>Errou:</b> a posição fica bloqueada, a palavra certa não aparece e a vez passa.</li>
-    <li><b>Acertou:</b> a palavra aparece para todos. Tente a resposta final ou passe a vez.</li>
-    <li>A <b>resposta final</b> é a resposta da pergunta, não a frase. Você pode arriscar a qualquer momento da sua vez, uma vez por turno. Se errar, a vez passa.</li>
+    <li>Cada carta esconde uma palavra de uma pergunta.</li>
+    <li>Na sua vez, toque em <b>uma carta</b> para revelar a palavra dela.</li>
+    <li>Digite a <b>resposta da pergunta</b> e confirme. Você tem um palpite por vez. Se não tiver ideia, passe a vez.</li>
+    <li><b>Errou:</b> o próximo jogador revela mais uma palavra e dá o palpite dele.</li>
+    <li><b>Acertou:</b> você ganha um ponto por palavra que ainda estava escondida, e o peão anda esse número de casas.</li>
   </ol>
-  <h3>Quantas casas você anda</h3>
-  <p class="sum"><b>10</b> palavras na frase, menos <b>3</b> usadas, dá <b>7</b> casas</p>
-  <p>Toda posição escolhida conta como usada, certa ou errada. Tentar a resposta final não conta.</p>
-  <h3>Conferência</h3>
-  <p>Acentos e maiúsculas não importam. A palavra precisa ser exata; a resposta final perdoa um pequeno erro de digitação.</p>
+  <p class="sum">Frase com <b>10</b> palavras, <b>3</b> reveladas: acertar vale <b>7</b> casas</p>
+  <p>Acentos e maiúsculas não importam, e um pequeno erro de digitação é perdoado.</p>
   <p>Vence quem chegar primeiro ao fim do tabuleiro. Não é preciso tirar o número exato.</p>
   <button class="btn main" data-a="close">Entendi</button>
 </dialog>

@@ -1,5 +1,5 @@
 // Regras do jogo, sem nada de tela. Cada função devolve false quando a jogada não é permitida.
-// Fases: word (escolher e digitar) -> bonus (acertou a palavra) -> result (alguém acertou a resposta) -> word | win
+// Fases: pick (revelar uma palavra) -> answer (palpite na resposta) -> pick do próximo | result -> pick | win
 const Engine = (() => {
   const norm = s => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
   const flat = s => norm(s).replace(/ /g, '');
@@ -15,9 +15,7 @@ const Engine = (() => {
     }
     return row[b.length];
   }
-  // A palavra tem de ser exata (sem contar acento e maiúscula). A resposta final perdoa um erro de
-  // digitação a partir de 6 letras e dois a partir de 11, nunca em números.
-  const sameWord = (a, b) => flat(a) !== '' && flat(a) === flat(b);
+  // Perdoa um erro de digitação a partir de 6 letras e dois a partir de 11, nunca em números.
   function sameAnswer(text, card) {
     const t = bare(text);
     return t !== '' && card.a.some(x => {
@@ -32,9 +30,9 @@ const Engine = (() => {
   function newGame({ players, size }, cards, seen = [], rnd = Math.random) {
     const old = new Set(seen), ids = cards.map(c => c.id);
     const g = {
-      id: Math.floor(rnd() * 1e9), size, players: players.map(p => ({ name: p.name, look: p.look, pos: 0, wins: 0, words: 0 })),
+      v: 2, id: Math.floor(rnd() * 1e9), size, players: players.map(p => ({ name: p.name, look: p.look, pos: 0, wins: 0 })),
       deck: [...shuffle(ids.filter(i => old.has(i)), rnd), ...shuffle(ids.filter(i => !old.has(i)), rnd)], // sai do fim: inéditas primeiro
-      starter: -1, cur: 0, rounds: 0, phase: 'word', round: null, last: null, winner: null
+      starter: -1, cur: 0, rounds: 0, phase: 'pick', round: null, last: null, winner: null
     };
     deal(g, cards, rnd);
     return g;
@@ -44,39 +42,32 @@ const Engine = (() => {
     const id = g.deck.pop();
     g.starter = g.cur = (g.starter + 1) % g.players.length;
     g.round = { card: id, slots: words(cards[id]).map(() => null), result: null };
-    g.rounds++; g.phase = 'word'; g.last = null;
+    g.rounds++; g.phase = 'pick'; g.last = null;
   }
 
-  const used = g => g.round.slots.filter(Boolean).length;
-  const worth = g => g.round.slots.length - used(g);
-  const free = g => g.round.slots.flatMap((s, i) => s ? [] : [i]);
-  const next = g => { g.cur = (g.cur + 1) % g.players.length; g.phase = 'word'; };
+  const worth = g => g.round.slots.filter(s => !s).length; // palavras ainda escondidas = casas em jogo
+  // Com a frase toda à mostra não há o que revelar: a vez já começa no palpite.
+  const next = g => { g.cur = (g.cur + 1) % g.players.length; g.phase = worth(g) ? 'pick' : 'answer'; };
 
-  function guess(g, cards, i, text) {
-    if (g.phase !== 'word' || !Number.isInteger(i) || g.round.slots[i] !== null || !flat(text)) return false;
-    const word = words(cards[g.round.card])[i], ok = sameWord(text, word), by = g.cur;
-    g.round.slots[i] = ok ? { ok, by, text: word } : { ok, by, text: String(text).trim() };
-    g.last = { type: ok ? 'hit' : 'miss', by, i, text: g.round.slots[i].text };
-    if (ok) { g.players[by].words++; g.phase = 'bonus'; } else next(g);
+  function reveal(g, i) {
+    if (g.phase !== 'pick' || !Number.isInteger(i) || g.round.slots[i] !== null) return false;
+    g.round.slots[i] = { by: g.cur }; g.last = { type: 'reveal', by: g.cur, i }; g.phase = 'answer';
     return true;
   }
   function answer(g, cards, text) {
-    if ((g.phase !== 'word' && g.phase !== 'bonus') || !flat(text)) return false;
+    if (g.phase !== 'answer' || !flat(text)) return false;
     const by = g.cur;
-    if (sameAnswer(text, cards[g.round.card])) {
-      g.round.result = { by, steps: worth(g), total: g.round.slots.length, used: used(g) };
-      g.last = null; g.phase = 'result';
-    } else { g.last = { type: 'wrong', by, text: String(text).trim() }; next(g); }
+    if (sameAnswer(text, cards[g.round.card])) finish(g, by);
+    else { g.last = { type: 'wrong', by, text: String(text).trim() }; next(g); }
     return true;
   }
-  // Passar só depois de acertar a palavra, ou quando não sobrou nenhuma para escolher.
-  const canPass = g => g.phase === 'bonus' || (g.phase === 'word' && worth(g) === 0);
-  function pass(g) { if (!canPass(g)) return false; g.last = { type: 'pass', by: g.cur }; next(g); return true; }
-  // Saída para a mesa que não sabe a resposta: só com todas as palavras gastas, quando a frase já vale 0.
-  function giveUp(g) {
-    if (g.phase !== 'word' || worth(g) !== 0) return false;
-    g.round.result = { by: null, steps: 0, total: g.round.slots.length, used: used(g) }; g.last = null; g.phase = 'result'; return true;
+  function finish(g, by) {
+    const total = g.round.slots.length, steps = by === null ? 0 : worth(g);
+    g.round.result = { by, steps, total, used: total - worth(g) }; g.last = null; g.phase = 'result';
   }
+  function pass(g) { if (g.phase !== 'answer') return false; g.last = { type: 'pass', by: g.cur }; next(g); return true; }
+  // Saída para a mesa que não sabe a resposta: só com a frase toda à mostra, quando ela já vale 0.
+  function giveUp(g) { if (g.phase !== 'answer' || worth(g)) return false; finish(g, null); return true; }
   // Fecha a rodada: move o peão e sorteia a próxima frase. Devolve o movimento feito.
   function advance(g, cards, rnd = Math.random) {
     if (g.phase !== 'result') return false;
@@ -86,7 +77,7 @@ const Engine = (() => {
     if (p && p.pos >= g.size) { g.phase = 'win'; g.winner = by; } else deal(g, cards, rnd);
     return move;
   }
-  const ranking = g => [...g.players].sort((a, b) => b.pos - a.pos || b.wins - a.wins || b.words - a.words);
-  return { norm, words, sameWord, sameAnswer, newGame, guess, answer, canPass, pass, giveUp, advance, used, worth, free, ranking };
+  const ranking = g => [...g.players].sort((a, b) => b.pos - a.pos || b.wins - a.wins);
+  return { norm, words, sameAnswer, newGame, reveal, answer, pass, giveUp, advance, worth, ranking };
 })();
 if (typeof module !== 'undefined') module.exports = Engine;

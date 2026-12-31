@@ -2,7 +2,7 @@
 
 Jogo de tabuleiro para 2 a 8 jogadores no mesmo aparelho. HTML, CSS e JavaScript puros: abra `index.html` no navegador, sem instalar nada.
 
-Uma pergunta fica escondida em espaços numerados. Na sua vez, o jogador tenta **uma** palavra e pode arriscar **uma** resposta final. Quem acerta a resposta avança `palavras da frase − posições usadas` casas.
+Uma pergunta fica escondida em cartas viradas. Na sua vez, o jogador toca em uma carta, vê a palavra e dá **um** palpite na resposta. Se errar, a vez passa. Quem acerta avança uma casa por palavra ainda escondida.
 
 | Arquivo | Conteúdo |
 | --- | --- |
@@ -13,8 +13,9 @@ Uma pergunta fica escondida em espaços numerados. Na sua vez, o jogador tenta *
 ## Decisões que as regras não definiam
 
 - Cada rodada começa com o jogador seguinte ao que começou a anterior.
-- Com todas as posições usadas, a frase vale 0 casas: dá para arriscar a resposta, passar a vez ou revelar e trocar de frase.
-- A palavra precisa ser exata, sem contar acentos e maiúsculas. A resposta final perdoa um erro de digitação a partir de 6 letras e dois a partir de 11, nunca em números.
+- É preciso revelar uma palavra antes do palpite; quem não tem ideia pode passar a vez.
+- Com a frase toda à mostra, ela vale 0 casas: dá para dar o palpite, passar a vez ou ver a resposta e trocar de frase.
+- A resposta perdoa um erro de digitação a partir de 6 letras e dois a partir de 11, nunca em números.
 
 ## Testes
 

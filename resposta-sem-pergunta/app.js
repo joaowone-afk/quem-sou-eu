@@ -10,8 +10,7 @@ const LOOKS = [['#ff5a4f', '#0d1440'], ['#2fcf7f', '#0d1440'], ['#ff9ad5', '#0d1
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 /* ---------- Estado e gravação ---------- */
-// sel: posição escolhida; final: caixa aberta na resposta final; text: o que está digitado.
-const blank = () => ({ sel: null, final: false, text: '' });
+const blank = () => ({ text: '' }); // o que está digitado
 let S = { screen: 'home', setup: { players: [{ look: 0, name: '' }, { look: 1, name: '' }], size: 40 }, game: null, ui: blank(), seen: [], sound: true };
 let moving = false, lockUntil = 0, ask = null, turnKey = '', popped = '';
 function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* segue só em memória */ } }
@@ -76,54 +75,42 @@ function renderGame() {
   $('btnSound').innerHTML = soundIcon(); $('btnSound').setAttribute('aria-label', S.sound ? 'Desligar o som' : 'Ligar o som');
   $('game').classList.toggle('moving', moving);
   $('total').textContent = plural(g.round.slots.length, 'palavra', 'palavras') + ' na frase';
-  $('worth').innerHTML = `Valendo <b>${plural(Engine.worth(g), 'casa', 'casas')}</b>`;
+  $('worth').innerHTML = `<b>${Engine.worth(g)}</b> ${Engine.worth(g) === 1 ? 'escondida' : 'escondidas'}`;
   renderTiles(); renderScores(); drawBoard(); renderDock();
 }
 function renderTiles() {
-  const g = S.game, l = g.last, now = l && l.i != null ? [g.id, g.rounds, l.i].join() : '';
-  $('tiles').innerHTML = g.round.slots.map((s, i) => {
-    if (s) return `<div class="tile ${s.ok ? 'ok' : 'no'} ${now && now !== popped && l.i === i ? 'pop' : ''}" style="--fs:${s.text.length > 9 ? 15 : s.text.length > 7 ? 17 : 21}px" aria-label="Palavra ${i + 1}: ${esc(s.text)}, ${s.ok ? 'certa' : 'errada, posição bloqueada'}"><i>${i + 1}</i><b>${esc(s.text)}</b></div>`;
-    const sel = S.ui.sel === i && g.phase === 'word' && !S.ui.final;
-    return `<button class="tile ${sel ? 'sel' : ''}" data-a="tile" data-i="${i}" aria-pressed="${sel}" aria-label="Palavra ${i + 1}" ${g.phase === 'word' ? '' : 'disabled'}><b>${i + 1}</b></button>`;
-  }).join('');
+  const g = S.game, l = g.last, now = l && l.type === 'reveal' ? [g.id, g.rounds, l.i].join() : '', w = Engine.words(CARDS[g.round.card]);
+  $('tiles').innerHTML = g.round.slots.map((s, i) => s
+    ? `<div class="tile ok ${now && now !== popped && l.i === i ? 'pop' : ''}" style="--fs:${w[i].length > 10 ? 14 : w[i].length > 7 ? 17 : 21}px"><b>${esc(w[i])}</b></div>`
+    : `<button class="tile" data-a="tile" data-i="${i}" aria-label="Carta ${i + 1}, palavra escondida" ${g.phase === 'pick' ? '' : 'disabled'}><b aria-hidden="true">?</b></button>`).join('');
   popped = now;
 }
 function message(g) {
   const l = g.last, me = esc(g.players[g.cur].name);
   if (!l) return ['', ''];
-  const who = esc(g.players[l.by].name), t = esc(l.text || '');
+  const who = esc(g.players[l.by].name);
   return {
-    hit: ['good', `Acertou! A palavra ${l.i + 1} é “${t}”. Arrisque a resposta final ou passe a vez.`],
-    miss: ['bad', `${who} errou: a palavra ${l.i + 1} não é “${t}”. Agora é ${me}.`],
-    wrong: ['bad', `${who} errou: a resposta final não é “${t}”. Agora é ${me}.`],
+    reveal: ['good', `Apareceu “${esc(Engine.words(CARDS[g.round.card])[l.i])}”. Qual é a resposta, ${me}?`],
+    wrong: ['bad', `${who} errou: a resposta não é “${esc(l.text)}”. Agora é ${me}.`],
     pass: ['', `${who} passou a vez. Agora é ${me}.`]
   }[l.type];
 }
 function renderDock() {
-  const g = S.game, u = S.ui, p = g.players[g.cur], bonus = g.phase === 'bonus', out = g.phase === 'word' && !Engine.worth(g), dock = $('dock');
+  const g = S.game, p = g.players[g.cur], pick = g.phase === 'pick', out = !Engine.worth(g), dock = $('dock');
   const [c, on] = LOOKS[p.look]; dock.style.setProperty('--pc', c); dock.style.setProperty('--pon', on);
   $('whoPawn').innerHTML = pawn(p.look); $('whoName').textContent = p.name;
   const [cls, html] = message(g); $('msg').className = cls; if ($('msg').innerHTML !== html) $('msg').innerHTML = html;
-  const key = [g.id, g.rounds, g.cur, Engine.used(g)].join();
-  if (key !== turnKey && !bonus) { dock.classList.remove('turn'); void dock.offsetWidth; dock.classList.add('turn'); }
+  const key = [g.id, g.rounds, g.cur].join();
+  if (key !== turnKey) { dock.classList.remove('turn'); void dock.offsetWidth; dock.classList.add('turn'); }
   turnKey = key;
-  const free = Engine.free(g), locked = u.final || bonus || out;
-  $('pick').hidden = u.final;
-  $('pick').querySelectorAll('button').forEach(b => b.disabled = locked || !free.length);
-  $('pickOut').textContent = bonus ? `Palavra ${g.last.i + 1} certa` : out ? 'Sem palavras livres' : u.sel == null ? 'Escolha a posição' : `Palavra ${u.sel + 1}`;
-  $('lblText').textContent = u.final ? 'Qual é a resposta da pergunta? Você tem uma tentativa.' : bonus ? 'Você já usou sua palavra neste turno.' : out ? 'Só resta arriscar a resposta final.' : u.sel == null ? 'Toque em um número da frase ou use as setas.' : `Que palavra está na posição ${u.sel + 1}?`;
-  const t = $('text'); t.disabled = !u.final && (bonus || out);
-  t.placeholder = u.final ? 'Digite a resposta final' : out ? '' : 'Digite a palavra';
-  const v = bonus && !u.final ? g.last.text : u.text; if (t.value !== v) t.value = v;
-  $('acts').innerHTML = u.final
-    ? '<button class="btn main" data-a="sendFinal" id="btnSend">CONFIRMAR RESPOSTA</button><button class="btn line" data-a="closeFinal">Voltar</button>'
-    : (bonus || out ? '<button class="btn" style="background:#dfe5fb" data-a="pass">PASSAR A VEZ</button>' : '<button class="btn main" data-a="sendWord" id="btnSend">CONFIRMAR PALAVRA</button>')
-      + `<button class="btn ${bonus || out ? 'main' : 'line'}" data-a="openFinal">TENTAR RESPOSTA FINAL</button>`
-      + (out ? '<button class="wide" data-a="giveUp">Ninguém sabe? Revelar e trocar de frase</button>' : '');
+  $('lblText').textContent = pick ? 'Toque em uma carta para revelar uma palavra.' : out ? 'A frase está toda à mostra. Qual é a resposta?' : 'Qual é a resposta da pergunta? Você tem um palpite.';
+  const t = $('text'); t.disabled = pick; t.placeholder = pick ? 'Primeiro, revele uma palavra' : 'Digite a resposta';
+  if (t.value !== S.ui.text) t.value = S.ui.text;
+  $('acts').innerHTML = `<button class="btn main" data-a="send" id="btnSend">CONFIRMAR RESPOSTA</button><button class="btn line" data-a="pass" ${pick ? 'disabled' : ''}>PASSAR A VEZ</button>`
+    + (out ? '<button class="wide" data-a="giveUp">Ninguém sabe? Ver a resposta e trocar de frase</button>' : '');
   check();
 }
-// O botão de confirmar só liga com posição escolhida e texto de verdade na caixa.
-const ready = () => Engine.norm(S.ui.text) !== '' && (S.ui.final || S.ui.sel != null);
+const ready = () => S.game.phase === 'answer' && Engine.norm(S.ui.text) !== '';
 function check() { const b = $('btnSend'); if (b) b.disabled = !ready(); }
 function renderScores() {
   const g = S.game;
@@ -185,9 +172,9 @@ async function finishRound() {
 function renderStage() {
   const g = S.game, r = g.round.result, card = CARDS[g.round.card], p = g.players[r.by];
   $('stage').innerHTML = `<div>${p ? pawn(p.look, 'p') : ''}<h1 tabindex="-1">${p ? esc(p.name) + ' acertou!' : 'Ninguém acertou'}</h1>
-    <div class="q" aria-label="${esc(card.q)}">${card.q.split(/\s+/).map((w, i) => `<span class="${g.round.slots[i]?.ok ? 'k' : ''}">${esc(w)}</span>`).join('')}</div>
+    <div class="q" aria-label="${esc(card.q)}">${card.q.split(/\s+/).map((w, i) => `<span class="${g.round.slots[i] ? 'k' : ''}">${esc(w)}</span>`).join('')}</div>
     <p class="a"><small>Resposta</small>${esc(card.a[0])}</p>
-    ${p ? `<div class="math"><span><b>${r.total}</b>${r.total === 1 ? 'palavra' : 'palavras'}</span><b>−</b><span><b>${r.used}</b>${r.used === 1 ? 'usada' : 'usadas'}</span><b>=</b><span><b>${r.steps}</b>${r.steps === 1 ? 'casa' : 'casas'}</span></div>` : ''}
+    ${p ? `<div class="math"><span><b>${r.total}</b>${r.total === 1 ? 'palavra' : 'palavras'}</span><b>−</b><span><b>${r.used}</b>${r.used === 1 ? 'revelada' : 'reveladas'}</span><b>=</b><span><b>${r.steps}</b>${r.steps === 1 ? 'casa' : 'casas'}</span></div>` : ''}
     <button class="btn" data-a="advance">${p && r.steps ? 'Avançar no tabuleiro' : 'Próxima frase'}</button></div>`;
   $('stage').querySelector('h1').focus({ preventScroll: true });
 }
@@ -195,7 +182,7 @@ function renderWin() {
   const g = S.game, w = g.players[g.winner], [c, on] = LOOKS[w.look];
   $('win').style.setProperty('--pc', c); $('win').style.setProperty('--pon', on);
   $('win').innerHTML = `${pawn(w.look)}<h1 tabindex="-1">${esc(w.name)} venceu!</h1><p>${plural(g.rounds, 'frase jogada', 'frases jogadas')}</p>
-    <ol>${Engine.ranking(g).map((p, i) => `<li><b>${i + 1}</b>${pawn(p.look)}<div><b>${esc(p.name)}</b><small>${plural(p.wins, 'resposta', 'respostas')}, ${plural(p.words, 'palavra certa', 'palavras certas')}</small></div><b>casa ${p.pos}</b></li>`).join('')}</ol>
+    <ol>${Engine.ranking(g).map((p, i) => `<li><b>${i + 1}</b>${pawn(p.look)}<div><b>${esc(p.name)}</b><small>${plural(p.wins, 'resposta', 'respostas')}</small></div><b>casa ${p.pos}</b></li>`).join('')}</ol>
     <button class="btn main" data-a="again">Jogar novamente</button><button class="btn" data-a="home">Início</button>`;
   $('win').querySelector('h1').focus({ preventScroll: true });
 }
@@ -237,26 +224,20 @@ const UI = {
   },
   again: replay
 };
-function choose(i, focus) { S.ui.sel = i; S.ui.final = false; SFX.tap(); save(); renderTiles(); renderDock(); if (focus) $('text').focus({ preventScroll: true }); }
-function shift(d) {
-  const f = Engine.free(S.game), k = f.indexOf(S.ui.sel); if (!f.length) return;
-  choose(f[k < 0 ? (d > 0 ? 0 : f.length - 1) : (k + d + f.length) % f.length]);
-}
 function played(ok) { // fecha uma jogada: limpa a caixa, toca o som e protege contra toque duplo
   if (!ok) return;
   S.ui = blank(); lockUntil = Date.now() + 500; $('text').blur();
-  const g = S.game, l = g.last; if (g.phase === 'result') SFX.win(); else if (l && l.type === 'hit') SFX.hit(); else if (l && l.type !== 'pass') SFX.miss(); else SFX.tap();
-  save(); render(); if (innerWidth < 760) $('mid').scrollTop = 0;
+  const g = S.game, l = g.last; if (g.phase === 'result') SFX.win(); else if (l && l.type === 'reveal') SFX.hit(); else if (l && l.type !== 'pass') SFX.miss(); else SFX.tap();
+  save(); render(); if (innerWidth < 760 && (!l || l.type !== 'reveal')) $('mid').scrollTop = 0;
 }
 const PLAY = {
-  tile: b => { if (S.game.phase !== 'word') return; const change = S.ui.final; if (change) S.ui.text = ''; choose(+b.dataset.i, true); },
-  prev: () => shift(-1), next: () => shift(1),
-  sendWord: () => ready() && played(Engine.guess(S.game, CARDS, S.ui.sel, S.ui.text)),
-  openFinal: () => { S.ui.final = true; S.ui.text = ''; SFX.tap(); save(); renderTiles(); renderDock(); $('text').focus({ preventScroll: true }); },
-  closeFinal: () => { S.ui.final = false; S.ui.text = ''; save(); renderTiles(); renderDock(); },
-  sendFinal: () => ready() && played(Engine.answer(S.game, CARDS, S.ui.text)),
+  tile: b => {
+    played(Engine.reveal(S.game, +b.dataset.i));
+    if (matchMedia('(pointer:fine)').matches) $('text').focus({ preventScroll: true }); // no celular o teclado cobriria a palavra
+  },
+  send: () => ready() && played(Engine.answer(S.game, CARDS, S.ui.text)),
   pass: () => played(Engine.pass(S.game)),
-  giveUp: () => confirmBox('Trocar de frase?', 'A frase e a resposta serão reveladas e ninguém avança.', 'Revelar', () => played(Engine.giveUp(S.game))),
+  giveUp: () => confirmBox('Trocar de frase?', 'A resposta será revelada e ninguém avança.', 'Ver a resposta', () => played(Engine.giveUp(S.game))),
   advance: finishRound
 };
 function act(a, b) {
@@ -269,7 +250,7 @@ document.addEventListener('input', e => {
   if (e.target.id === 'text') { S.ui.text = e.target.value; check(); save(); }
   else if (e.target.dataset.i) { S.setup.players[+e.target.dataset.i].name = e.target.value; save(); }
 });
-$('text').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing && !e.repeat) { e.preventDefault(); act(S.ui.final ? 'sendFinal' : 'sendWord'); } });
+$('text').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing && !e.repeat) { e.preventDefault(); act('send'); } });
 const ro = new ResizeObserver(() => { if (S.screen === 'game' && S.game && S.game.phase !== 'win') drawBoard(); });
 ro.observe($('board'));
 
@@ -277,7 +258,8 @@ ro.observe($('board'));
 function boot(d) {
   let old = d && d.setup ? d : null;
   if (!old) try { old = JSON.parse(localStorage.getItem(KEY)); } catch (e) { /* começa do zero */ }
-  if (old && old.setup) S = { ...S, ...old };
+  if (old && old.setup) S = { ...S, ...old, ui: { text: old.ui?.text || '' } };
+  if (S.game && S.game.v !== 2) S.game = null; // partida gravada com as regras antigas
   if (!S.game && (S.screen === 'game' || S.screen === 'win')) S.screen = 'home';
   if (S.game && S.game.phase === 'win' && S.screen === 'game') S.screen = 'win';
   $('homeArt').innerHTML = homeArt();
