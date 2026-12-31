@@ -18,6 +18,11 @@ const E = require('../engine.js'), CARDS = require('../cards.js'), shots = proce
     assert.equal(await p.locator('.tile').count(), w.length);
     assert.ok(!/\d/.test(await p.textContent('#tiles')), 'as cartas não têm números');
     assert.ok(await p.isDisabled('#text')); assert.ok(await p.isDisabled('#btnSend')); await shot('3-escolher');
+    if (width < 760) {
+      assert.ok(!await p.isVisible('#board'), 'tabuleiro fora da tela da frase'); await p.click('#btnMap');
+      assert.ok(await p.isVisible('#board')); assert.ok(!await p.isVisible('#tiles')); await shot('3b-tabuleiro'); await p.setViewportSize({ width: 844, height: 600 }); assert.ok(await p.isVisible('#tiles') && await p.isVisible('#text'), 'girar não esconde a frase'); await p.setViewportSize({ width, height }); await p.click('#btnMap');
+    } else assert.ok(await p.isVisible('#board'));
+    assert.ok(await p.isVisible('#tiles'));
     for (const s of ['#text', '#btnSend', '[data-a=pass]', '#whoName']) assert.ok(await p.locator(s).evaluate(e => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight + 1 && r.width > 0; }), `${tag}: ${s} fora da tela`);
     const open = async i => { await p.click(`[data-a=tile][data-i="${i}"]`); await pause(); };
     await open(1); assert.equal(await p.textContent('.tile >> nth=1'), w[1]); assert.equal(await p.textContent('#whoName'), 'Ana');

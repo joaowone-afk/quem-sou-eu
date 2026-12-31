@@ -12,7 +12,7 @@ const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 /* ---------- Estado e gravação ---------- */
 const blank = () => ({ text: '' }); // o que está digitado
 let S = { screen: 'home', setup: { players: [{ look: 0, name: '' }, { look: 1, name: '' }], size: 80 }, game: null, ui: blank(), seen: [], pack: 2, sound: true };
-let moving = false, lockUntil = 0, ask = null, turnKey = '', popped = '';
+let moving = false, map = false, lockUntil = 0, ask = null, turnKey = '', popped = '';
 function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* segue só em memória */ } }
 
 /* ---------- Som ---------- */
@@ -73,10 +73,11 @@ function renderSetup() {
 function renderGame() {
   const g = S.game;
   $('btnSound').innerHTML = soundIcon(); $('btnSound').setAttribute('aria-label', S.sound ? 'Desligar o som' : 'Ligar o som');
-  $('game').classList.toggle('moving', moving);
+  $('game').classList.toggle('moving', moving); $('game').classList.toggle('map', map);
+  $('btnMap').textContent = map ? 'Voltar à frase' : 'Ver tabuleiro';
   $('total').textContent = plural(g.round.slots.length, 'palavra', 'palavras') + ' na frase';
   $('worth').innerHTML = `<b>${Engine.worth(g)}</b> ${Engine.worth(g) === 1 ? 'escondida' : 'escondidas'}`;
-  renderTiles(); renderScores(); drawBoard(); renderDock();
+  renderTiles(); drawBoard(); renderScores(); renderDock();
 }
 function renderTiles() {
   const g = S.game, l = g.last, now = l && l.type === 'reveal' ? [g.id, g.rounds, l.i].join() : '', w = Engine.words(CARDS[g.round.card]);
@@ -120,20 +121,21 @@ function renderScores() {
 /* ---------- Tabuleiro ---------- */
 let geo = null, shown = [];
 function drawBoard() {
-  const g = S.game, W = $('board').clientWidth; if (!W) return;
+  const g = S.game, W = $('board').clientWidth;
   const cols = W < 300 ? 6 : W < 520 ? 8 : 10, key = [g.id, cols].join();
   if (!moving) shown = g.players.map(p => p.pos);
+  if (!W) return; // no celular o tabuleiro fica fechado durante a rodada
   if (!geo || geo.key !== key) {
     const T = 40, rows = Math.ceil((g.size + 1) / cols);
     const at = k => { const r = Math.floor(k / cols), q = k % cols; return { x: (r % 2 ? cols - 1 - q : q) * T + T / 2, y: r * 50 + 28 }; };
     geo = { key, at };
-    let o = `<polyline points="${Array.from({ length: g.size + 1 }, (_, i) => { const p = at(i); return `${p.x},${p.y}`; }).join(' ')}" fill="none" stroke="#0c1a5c" stroke-width="14"/>`;
+    let o = `<polyline points="${Array.from({ length: g.size + 1 }, (_, i) => { const p = at(i); return `${p.x},${p.y}`; }).join(' ')}" fill="none" stroke="#17596a" stroke-width="6"/>`;
     for (let i = 0; i <= g.size; i++) {
       const { x, y } = at(i), end = i === g.size, big = i % 5 === 0;
-      o += `<rect x="${x - 18}" y="${y - 18}" width="36" height="36" rx="8" fill="${end ? '#ffd21f' : i === 0 ? '#0c1a5c' : big ? '#fff' : '#8ea3f5'}"/>`;
+      o += `<circle cx="${x}" cy="${y}" r="${end || i === 0 ? 18 : 15}" fill="${end ? '#ffd21f' : i === 0 ? '#fff' : big ? '#2f9e8f' : '#17596a'}"/>`;
       if (end) o += `<path d="M${x - 7} ${y + 11}v-22l16 6-16 6" fill="#0d1440" stroke="#0d1440" stroke-width="2.500" stroke-linejoin="round"/>`;
-      else if (i === 0) o += `<path d="M${x - 5} ${y - 7}l9 7-9 7z" fill="#fff"/>`;
-      else o += `<text x="${x}" y="${y + 5}" text-anchor="middle" font-size="14" font-weight="700" fill="#0d1440">${i}</text>`;
+      else if (i === 0) o += `<path d="M${x - 5} ${y - 7}l9 7-9 7z" fill="#0d1440"/>`;
+      else o += `<text x="${x}" y="${y + 5}" text-anchor="middle" font-size="13" font-weight="700" fill="#fff">${i}</text>`;
     }
     o += g.players.map((p, i) => `<g class="pawn" id="pawn${i}">${pawnShape(LOOKS[p.look][0])}<title>${esc(p.name)}</title></g>`).join('');
     $('board').innerHTML = `<svg viewBox="0 0 ${cols * T} ${rows * 50 + 4}" role="img" aria-label="Tabuleiro de ${g.size} casas" font-family="Rubik,sans-serif">${o}</svg>`;
@@ -149,7 +151,7 @@ function placePawns() {
 }
 async function finishRound() {
   const g = S.game, m = Engine.advance(g, CARDS); if (!m) return;
-  S.ui = blank(); save();
+  S.ui = blank(); map = false; save();
   if (m.by != null && m.to > m.from) {
     moving = true; shown = g.players.map((p, i) => i === m.by ? m.from : p.pos);
     $('stage').hidden = true; $('game').inert = false; $('game').classList.add('moving');
@@ -193,7 +195,7 @@ function startGame(cfg) {
     const left = new Set(S.game.deck), usedNow = CARDS.map(c => c.id).filter(i => !left.has(i));
     S.seen = [...new Set([...S.seen, ...usedNow])]; if (S.seen.length > CARDS.length * .8) S.seen = usedNow;
   }
-  S.game = Engine.newGame(cfg, CARDS, S.seen); S.ui = blank(); geo = null; moving = false; go('game'); $('mid').scrollTop = 0;
+  S.game = Engine.newGame(cfg, CARDS, S.seen); S.ui = blank(); geo = null; moving = map = false; go('game'); $('mid').scrollTop = 0;
 }
 const replay = () => { const g = S.game; startGame({ size: g.size, players: g.players }); };
 const shut = () => document.querySelectorAll('dialog[open]').forEach(d => d.close());
@@ -203,8 +205,9 @@ const freeLook = () => LOOKS.findIndex((_, i) => !S.setup.players.some(p => p.lo
 
 const UI = {
   new: () => go('setup'), home: () => { shut(); go('home'); },
-  continue: () => { geo = null; go('game'); },
+  continue: () => { geo = null; map = false; go('game'); },
   rules: () => { shut(); $('dlgRules').showModal(); $('dlgRules').scrollTop = 0; },
+  map: () => { map = !map; SFX.tap(); renderGame(); $('mid').scrollTop = 0; if (map) $('pawn' + S.game.cur)?.scrollIntoView({ block: 'center' }); },
   menu: () => $('dlgMenu').showModal(), close: shut,
   askYes: () => { shut(); const f = ask; ask = null; if (f) f(); },
   restart: () => confirmBox('Reiniciar a partida?', 'Os jogadores continuam e todos os peões voltam para a largada.', 'Reiniciar', replay),
