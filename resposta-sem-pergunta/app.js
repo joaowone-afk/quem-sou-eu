@@ -4,14 +4,14 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const KEY = 'resposta-sem-pergunta-v1', MAX = 8;
-const SIZES = [[20, 'Rápida'], [40, 'Clássica'], [60, 'Longa']];
+const SIZES = [[40, 'Rápida'], [80, 'Clássica'], [120, 'Longa']];
 // [cor do peão, cor do texto sobre ela]
 const LOOKS = [['#ff5a4f', '#0d1440'], ['#2fcf7f', '#0d1440'], ['#ff9ad5', '#0d1440'], ['#ffa126', '#0d1440'], ['#54dcff', '#0d1440'], ['#6b3fd1', '#fff'], ['#ffffff', '#0d1440'], ['#1d2333', '#fff']];
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 /* ---------- Estado e gravação ---------- */
 const blank = () => ({ text: '' }); // o que está digitado
-let S = { screen: 'home', setup: { players: [{ look: 0, name: '' }, { look: 1, name: '' }], size: 40 }, game: null, ui: blank(), seen: [], sound: true };
+let S = { screen: 'home', setup: { players: [{ look: 0, name: '' }, { look: 1, name: '' }], size: 80 }, game: null, ui: blank(), seen: [], pack: 2, sound: true };
 let moving = false, lockUntil = 0, ask = null, turnKey = '', popped = '';
 function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* segue só em memória */ } }
 
@@ -81,7 +81,7 @@ function renderGame() {
 function renderTiles() {
   const g = S.game, l = g.last, now = l && l.type === 'reveal' ? [g.id, g.rounds, l.i].join() : '', w = Engine.words(CARDS[g.round.card]);
   $('tiles').innerHTML = g.round.slots.map((s, i) => s
-    ? `<div class="tile ok ${now && now !== popped && l.i === i ? 'pop' : ''}" style="--fs:${w[i].length > 10 ? 14 : w[i].length > 7 ? 17 : 21}px"><b>${esc(w[i])}</b></div>`
+    ? `<div class="tile ok ${now && now !== popped && l.i === i ? 'pop' : ''}"><b>${esc(w[i])}</b></div>`
     : `<button class="tile" data-a="tile" data-i="${i}" aria-label="Carta ${i + 1}, palavra escondida" ${g.phase === 'pick' ? '' : 'disabled'}><b aria-hidden="true">?</b></button>`).join('');
   popped = now;
 }
@@ -259,7 +259,8 @@ function boot(d) {
   let old = d && d.setup ? d : null;
   if (!old) try { old = JSON.parse(localStorage.getItem(KEY)); } catch (e) { /* começa do zero */ }
   if (old && old.setup) S = { ...S, ...old, ui: { text: old.ui?.text || '' } };
-  if (S.game && S.game.v !== 2) S.game = null; // partida gravada com as regras antigas
+  if (old && old.setup && old.pack !== 2) { S.pack = 2; S.seen = []; S.game = null; } // gravado com as frases antigas
+  if (!SIZES.some(([v]) => v === S.setup.size)) S.setup.size = 80;
   if (!S.game && (S.screen === 'game' || S.screen === 'win')) S.screen = 'home';
   if (S.game && S.game.phase === 'win' && S.screen === 'game') S.screen = 'win';
   $('homeArt').innerHTML = homeArt();

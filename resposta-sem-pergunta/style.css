@@ -44,11 +44,11 @@ input::placeholder{color:#6a7299;font-weight:500}
 .phrase{padding:4px 16px 20px}
 .count{display:flex;justify-content:space-between;gap:12px;font-size:17px;font-weight:700;margin-bottom:10px}
 .count b{color:var(--sun)}
-#tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:8px}
-.tile{position:relative;min-height:60px;border:0;border-radius:12px;background:#fff;color:var(--ink);padding:4px;display:grid;place-items:center;box-shadow:0 4px 0 #a9b5ea}
-.tile b{font-weight:900;font-size:28px;line-height:1}
+#tiles{display:flex;flex-wrap:wrap;gap:9px 7px}
+.tile{flex:none;max-width:100%;min-width:50px;height:46px;border:0;border-radius:12px;background:#fff;color:var(--ink);padding:0 10px;display:grid;place-items:center;box-shadow:0 4px 0 #a9b5ea}
+.tile b{font-weight:900;font-size:24px;line-height:1}
 .tile:disabled{opacity:.6}
-.tile.ok b{font-size:var(--fs,20px);overflow-wrap:anywhere;text-align:center}
+.tile.ok b{font-size:18px}
 .tile.ok{background:var(--sun);box-shadow:0 4px 0 #c99a00}
 .tile.pop{animation:pop .45s}
 .track{background:var(--deep);padding:14px 16px 20px;min-height:100%}
@@ -120,7 +120,7 @@ dialog .btn{margin-top:10px}dialog .btn:not(.main){background:#e6eafa}
   .who{padding:16px 20px}.who h2{font-size:32px}.who svg{width:52px;height:62px}
   .play{padding:16px 20px}
   #lblText{font-size:17px}
-  #tiles{grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:12px}.tile{min-height:88px}.tile b{font-size:36px}.tile.ok b{font-size:calc(var(--fs,20px) + 1px)}
+  #tiles{gap:12px 10px}.tile{min-width:64px;height:60px;padding:0 14px}.tile b{font-size:30px}.tile.ok b{font-size:22px}
   .acts .btn{font-size:17px}
 }
 @media(min-width:760px) and (max-width:960px){#mid{grid-template-columns:3fr 2fr}}

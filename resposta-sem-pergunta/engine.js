@@ -30,7 +30,7 @@ const Engine = (() => {
   function newGame({ players, size }, cards, seen = [], rnd = Math.random) {
     const old = new Set(seen), ids = cards.map(c => c.id);
     const g = {
-      v: 2, id: Math.floor(rnd() * 1e9), size, players: players.map(p => ({ name: p.name, look: p.look, pos: 0, wins: 0 })),
+      id: Math.floor(rnd() * 1e9), size, players: players.map(p => ({ name: p.name, look: p.look, pos: 0, wins: 0 })),
       deck: [...shuffle(ids.filter(i => old.has(i)), rnd), ...shuffle(ids.filter(i => !old.has(i)), rnd)], // sai do fim: inéditas primeiro
       starter: -1, cur: 0, rounds: 0, phase: 'pick', round: null, last: null, winner: null
     };

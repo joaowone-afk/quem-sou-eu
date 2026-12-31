@@ -38,13 +38,13 @@ test('cartas bem formadas', () => {
   assert.equal(new Set(CARDS.map(c => c.q)).size, CARDS.length);
   CARDS.forEach((c, i) => {
     assert.equal(c.id, i); assert.ok(c.q.endsWith('?')); assert.ok(c.a.length && c.a.every(a => a.trim()), c.q);
-    const w = E.words(c); assert.ok(w.length >= 5 && w.length <= 13, `${w.length}: ${c.q}`); assert.ok(w.every(x => E.norm(x)), c.q);
-    assert.ok(!(' ' + E.norm(c.q) + ' ').includes(' ' + E.norm(c.a[0]) + ' '), 'resposta na pergunta: ' + c.q);
+    const w = E.words(c); assert.ok(w.length >= 13 && w.length <= 24, `${w.length}: ${c.q}`); assert.ok(w.every(x => E.norm(x)), c.q);
+    assert.ok(!(' ' + E.norm(c.q) + ' ').includes(' ' + E.norm(c.a[0]) + ' ') && c.a.every(a => a.length < 2 || !(' ' + E.norm(c.q) + ' ').includes(' ' + E.norm(a) + ' ')), 'resposta na pergunta: ' + c.q);
   });
 });
 test('500 partidas simuladas terminam', () => {
   for (let k = 0; k < 500; k++) {
-    const g = E.newGame({ players: players(2 + k % 7), size: [20, 40, 60][k % 3] }, CARDS);
+    const g = E.newGame({ players: players(2 + k % 7), size: [40, 80, 120][k % 3] }, CARDS);
     let n = 0;
     while (g.phase !== 'win') {
       assert.ok(++n < 20000);

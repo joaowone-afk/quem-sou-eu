@@ -12,7 +12,7 @@ const E = require('../engine.js'), CARDS = require('../cards.js'), shots = proce
     await p.goto('file://' + path.join(__dirname, '../index.html')); await shot('1-inicio');
     await p.click('[data-a=new]'); await p.click('[data-a=add]');
     for (const [i, n] of ['Ana', 'Beto', '<i>Caio'].entries()) await p.fill('#name' + i, n);
-    await shot('2-montar'); await p.click('[data-a=size][data-v="20"]'); await p.click('[data-a=begin]');
+    await shot('2-montar'); await p.click('[data-a=size][data-v="40"]'); await p.click('[data-a=begin]');
     let g = (await S()).game; const card = CARDS[g.round.card], w = E.words(card), html = await p.content();
     assert.ok(!html.includes(card.q), 'a frase não pode estar na página');
     assert.equal(await p.locator('.tile').count(), w.length);
@@ -32,6 +32,7 @@ const E = require('../engine.js'), CARDS = require('../cards.js'), shots = proce
     g = (await S()).game; assert.equal(g.players[2].pos, w.length - 3); assert.equal(g.cur, 1); await pause();
     for (let i = g.round.slots.length; i--;) { await open(i); await p.click('[data-a=pass]'); await pause(); }
     await shot('9-sem-palavras'); await p.click('[data-a=giveUp]'); await p.click('#askYes'); await pause(); await p.click('[data-a=advance]'); await pause();
+    await p.emulateMedia({ reducedMotion: 'reduce' }); await p.reload();
     for (let k = 0; k < 12 && (await S()).screen !== 'win'; k++) {
       g = (await S()).game; await open(0); await p.fill('#text', CARDS[g.round.card].a[0]); await p.keyboard.press('Enter'); await pause();
       await p.click('[data-a=advance]'); await p.waitForFunction(() => !document.getElementById('game').classList.contains('moving') || document.getElementById('game').hidden, null, { timeout: 9000 }); await pause();
