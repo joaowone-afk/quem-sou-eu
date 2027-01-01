@@ -1,0 +1,13 @@
+@import 'tailwindcss';
+
+body {
+  @apply min-h-dvh text-white;
+  background: #123047;
+}
+
+.btn {
+  @apply cursor-pointer rounded-xl bg-white/15 px-4 py-3 font-bold disabled:cursor-default disabled:opacity-40;
+}
+.btn-main {
+  @apply bg-amber-400 text-slate-900;
+}
