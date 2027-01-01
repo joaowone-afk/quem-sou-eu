@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Leva Junto</title>
+<meta name="claude:search" content="Leva Junto é um jogo cooperativo para duas pessoas no mesmo celular. Cada jogador move uma ponta de uma barra com o polegar para equilibrar uma bolinha, desviar de buracos, pegar estrelas e chegar ao alvo. São 8 fases, com vidas compartilhadas.">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; overflow: hidden; background: #10222b; color: #fff;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif; user-select: none; -webkit-user-select: none; }
+  body { padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+  #play { height: 100%; display: flex; flex-direction: column; touch-action: none; }
+  header { display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; font-weight: 800; gap: 8px; }
+  button { font: inherit; color: inherit; border: 0; cursor: pointer; background: #24424f; border-radius: 12px; padding: 8px 14px; font-weight: 800; }
+  #stage { flex: 1; min-height: 0; display: grid; place-items: center; }
+  canvas { display: block; touch-action: none; }
+  footer { display: flex; text-align: center; font-weight: 800; font-size: .85rem; }
+  footer div { flex: 1; padding: 14px 6px; }
+  footer div:first-child { background: #d9603b; } footer div:last-child { background: #7a52c7; }
+  .overlay { position: fixed; inset: 0; background: rgba(16,34,43,.96); display: flex; flex-direction: column; align-items: center;
+    justify-content: safe center; gap: 16px; padding: 24px; text-align: center; overflow: auto; }
+  .overlay[hidden] { display: none; }
+  h1 { font-size: clamp(2.2rem, 11vw, 3.4rem); line-height: 1.05; }
+  p { max-width: 350px; line-height: 1.5; }
+  .go { background: #ffd23f; color: #10222b; padding: 16px 40px; font-size: 1.3rem; }
+</style>
+</head>
+<body>
+<main id="play">
+  <header><span id="lvl"></span><span id="stars"></span><span id="lives"></span><button id="pause" aria-label="Pausar">❚❚</button></header>
+  <div id="stage"><canvas id="c" aria-label="Tabuleiro"></canvas></div>
+  <footer><div>◀ PONTA ESQUERDA<br>arraste ↑↓ (W/S)</div><div>PONTA DIREITA ▶<br>arraste ↑↓ (setas)</div></footer>
+</main>
+<div class="overlay" id="box">
+  <h1 id="title"></h1>
+  <p id="text"></p>
+  <button class="go" id="go"></button>
+  <button id="alt" hidden>Começar do zero</button>
+</div>
+
+<script>
+const W = 360, H = 600, LEFT = 10, SPAN = 340, R = 9, HOLE = 15, MAXTILT = 150, SPEED = 170, LEVELS = 8, MAXLIVES = 5;
+const $ = s => document.querySelector(s);
+const canvas = $('#c'), ctx = canvas.getContext('2d');
+let level = 1, lives = MAXLIVES, total = 0, map, bar, ball, running = false, last = 0, clock = 0, action = null, audio = null;
+const keys = {}, drags = new Map();
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+
+function beep(freq, dur = .12, type = 'triangle') {
+  try {
+    audio ||= new (window.AudioContext || window.webkitAudioContext)();
+    const o = audio.createOscillator(), g = audio.createGain();
+    o.type = type; o.frequency.value = freq;
+    g.gain.setValueAtTime(.12, audio.currentTime);
+    g.gain.exponentialRampToValueAtTime(.001, audio.currentTime + dur);
+    o.connect(g).connect(audio.destination);
+    o.start(); o.stop(audio.currentTime + dur);
+  } catch {}
+}
+
+/* Caminho livre do início até um ponto, em uma grade de 8 px. Serve para garantir que a fase tem solução. */
+function findPath(holes, from, to, margin = R + HOLE + 3) {
+  const S = 8, cols = Math.floor(W / S), rows = Math.floor(H / S);
+  const cell = p => clamp(Math.round(p.y / S), 0, rows - 1) * cols + clamp(Math.round(p.x / S), 0, cols - 1);
+  const start = cell(from), goal = cell(to), prev = new Map([[start, -1]]), queue = [start];
+  for (let q = 0; q < queue.length; q++) {
+    const n = queue[q];
+    if (n === goal) {
+      const path = [];
+      for (let k = n; k >= 0; k = prev.get(k)) path.unshift({ x: (k % cols) * S, y: Math.floor(k / cols) * S });
+      return path;
+    }
+    for (const [dx, dy] of [[0, -1], [1, 0], [-1, 0], [0, 1]]) {
+      const x = n % cols + dx, y = Math.floor(n / cols) + dy, k = y * cols + x;
+      const p = { x: x * S, y: y * S };
+      if (p.x < 24 || p.x > W - 24 || p.y < 32 || p.y > 568 || prev.has(k)) continue;
+      if (holes.some(h => dist(h, p) < margin)) continue;
+      prev.set(k, n); queue.push(k);
+    }
+  }
+  return null;
+}
+
+function makeLevel(n) {
+  const start = { x: W / 2, y: 540 };
+  for (;;) {
+    const goal = { x: 50 + Math.random() * (W - 100), y: 55 };
+    const holes = [], count = 8 + n * 3;
+    for (let tries = 0; holes.length < count && tries < 2000; tries++) {
+      const h = { x: 22 + Math.random() * (W - 44), y: 95 + Math.random() * 390 };
+      if (holes.every(o => dist(o, h) > HOLE * 2 + 6) && dist(h, goal) > 50) holes.push(h);
+    }
+    if (!findPath(holes, start, goal)) continue;
+    const stars = [];
+    for (let tries = 0; stars.length < 3 && tries < 500; tries++) {
+      const top = 120 + stars.length * 130;
+      const s = { x: 40 + Math.random() * (W - 80), y: top + Math.random() * 90, got: false };
+      if (holes.every(h => dist(h, s) > HOLE + R + 14) && findPath(holes, start, s)) stars.push(s);
+    }
+    if (stars.length < 3) continue;
+    const wind = n >= 5 ? (n % 2 ? 1 : -1) * (25 + n * 4) : 0;
+    return { start, goal, holes, stars, wind };
+  }
+}
+
+function resetBall() {
+  bar = { l: 555, r: 555 };
+  ball = { x: W / 2, v: 0, y: 555 - R, fall: null };
+  drags.forEach(d => d.y0 = d.y);
+}
+
+const windNow = () => map.wind * (Math.sin(clock * 1.3) > -.2 ? 1 : 0);
+
+/* Um passo da física. vl e vr são as velocidades das pontas, de -1 (sobe) a 1 (desce). */
+function step(dt, vl, vr) {
+  clock += dt;
+  if (ball.fall) {
+    ball.fall.t += dt;
+    if (ball.fall.t > .7) { if (--lives <= 0) return 'over'; resetBall(); hud(); }
+    return;
+  }
+  const l = clamp(bar.l + vl * SPEED * dt, 40, 570), r = clamp(bar.r + vr * SPEED * dt, 40, 570);
+  if (Math.abs(l - r) <= MAXTILT) { bar.l = l; bar.r = r; }
+  else { if (Math.abs(l - bar.r) <= MAXTILT) bar.l = l; if (Math.abs(bar.l - r) <= MAXTILT) bar.r = r; }
+  const slope = Math.atan((bar.r - bar.l) / SPAN);
+  ball.v += (900 * Math.sin(slope) + windNow()) * dt;
+  ball.v *= Math.pow(.45, dt);
+  ball.x += ball.v * dt;
+  if (ball.x < LEFT + R || ball.x > LEFT + SPAN - R) {
+    ball.x = clamp(ball.x, LEFT + R, LEFT + SPAN - R);
+    if (Math.abs(ball.v) > 40) beep(160, .05);
+    ball.v *= -.35;
+  }
+  ball.y = bar.l + (bar.r - bar.l) * (ball.x - LEFT) / SPAN - R;
+  for (const s of map.stars) if (!s.got && dist(s, ball) < R + 12) { s.got = true; total++; beep(880, .15); hud(); }
+  const hole = map.holes.find(h => dist(h, ball) < HOLE);
+  if (hole) { ball.fall = { t: 0, h: hole }; beep(110, .5, 'sawtooth'); navigator.vibrate?.(200); return; }
+  if (dist(map.goal, ball) < 18) return 'win';
+}
+
+function hud() {
+  $('#lvl').textContent = `Fase ${level}/${LEVELS}`;
+  $('#stars').textContent = `★ ${total}`;
+  $('#lives').textContent = '❤'.repeat(Math.max(lives, 0));
+}
+
+function circle(x, y, r, fill) {
+  ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fillStyle = fill; ctx.fill();
+}
+
+function draw() {
+  ctx.fillStyle = '#f1e3c4'; ctx.fillRect(0, 0, W, H);
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  for (const h of map.holes) { circle(h.x, h.y, HOLE + 2, '#b59a6a'); circle(h.x, h.y, HOLE, '#1d1712'); }
+  const g = map.goal, pulse = 18 + Math.sin(clock * 5) * 3;
+  circle(g.x, g.y, pulse + 4, '#0f8a63'); circle(g.x, g.y, pulse - 2, '#7ff0b9');
+  ctx.font = '26px system-ui';
+  for (const s of map.stars) if (!s.got) { ctx.fillStyle = '#e59a00'; ctx.fillText('★', s.x, s.y); }
+  if (map.wind) {
+    ctx.font = '800 16px system-ui'; ctx.fillStyle = windNow() ? '#1d5fbf' : '#8a7c60';
+    ctx.fillText(windNow() ? (map.wind > 0 ? 'VENTO →→→' : '←←← VENTO') : 'o vento parou…', W / 2, 16);
+  }
+  ctx.lineCap = 'round'; ctx.lineWidth = 7; ctx.strokeStyle = '#24424f';
+  ctx.beginPath(); ctx.moveTo(LEFT, bar.l); ctx.lineTo(LEFT + SPAN, bar.r); ctx.stroke();
+  circle(LEFT + 2, bar.l, 9, '#d9603b'); circle(LEFT + SPAN - 2, bar.r, 9, '#7a52c7');
+  let { x, y } = ball, r = R;
+  if (ball.fall) {
+    const k = Math.min(1, ball.fall.t / .4);
+    x += (ball.fall.h.x - x) * k; y += (ball.fall.h.y - y) * k; r = R * (1 - k * .8);
+  }
+  circle(x, y, r, '#e0284f'); circle(x - r / 3, y - r / 3, r / 3, '#ffb3c1');
+}
+
+function speed(side) {
+  let v = side ? (keys.arrowdown ? 1 : 0) - (keys.arrowup ? 1 : 0) : (keys.s ? 1 : 0) - (keys.w ? 1 : 0);
+  for (const d of drags.values()) if (d.side === side) v += clamp((d.y - d.y0) / 60, -1, 1);
+  return clamp(v, -1, 1);
+}
+
+function frame(t) {
+  if (!running) return;
+  const dt = Math.min((t - last) / 1000, .033); last = t;
+  const result = step(dt, speed(0), speed(1));
+  draw();
+  if (result === 'win') return win();
+  if (result === 'over') return over();
+  requestAnimationFrame(frame);
+}
+
+function box(title, text, button, fn, alt = false) {
+  running = false; drags.clear(); for (const k in keys) keys[k] = false;
+  $('#title').textContent = title; $('#text').textContent = text; $('#go').textContent = button;
+  $('#alt').hidden = !alt; $('#box').hidden = false; action = fn;
+}
+function resume() {
+  $('#box').hidden = true; running = true;
+  last = performance.now(); requestAnimationFrame(frame);
+  navigator.wakeLock?.request('screen').catch(() => {});
+}
+function load(n) { level = n; map = makeLevel(n); resetBall(); hud(); draw(); }
+function newGame() { lives = MAXLIVES; total = 0; load(1); resume(); }
+
+const TIPS = { 2: 'Conversem! "Sobe o seu um pouquinho" vale ouro.', 5: 'Agora tem vento. Inclinem a barra contra ele.' };
+function win() {
+  [523, 659, 784].forEach((f, i) => setTimeout(() => beep(f, .2), i * 110));
+  if (level === LEVELS) return box('Vocês conseguiram! 🏆', `As ${LEVELS} fases, com ${total} de ${LEVELS * 3} estrelas e ${lives} ${lives === 1 ? 'vida' : 'vidas'} de sobra. Que dupla.`, 'JOGAR DE NOVO', newGame);
+  const bonus = lives < MAXLIVES;
+  if (bonus) lives++;
+  load(level + 1);
+  box('Boa, dupla! 🙌', `${bonus ? 'Vocês ganharam uma vida. ' : ''}${TIPS[level] || 'A próxima tem mais buracos.'}`, `FASE ${level}`, resume);
+}
+function over() {
+  box('Caiu! 💔', `Acabaram as vidas na fase ${level}, com ${total} estrelas. Combinem uma tática e tentem de novo.`,
+    `TENTAR A FASE ${level}`, () => { lives = MAXLIVES; total -= map.stars.filter(s => s.got).length; load(level); resume(); }, true);
+}
+
+function fit() {
+  const s = $('#stage'), k = Math.min(s.clientWidth / W, s.clientHeight / H), d = devicePixelRatio || 1;
+  canvas.style.width = W * k + 'px'; canvas.style.height = H * k + 'px';
+  canvas.width = W * k * d; canvas.height = H * k * d;
+  ctx.setTransform(k * d, 0, 0, k * d, 0, 0);
+  if (map) draw();
+}
+
+/* Cada dedo controla a ponta do lado da tela onde encostou: o quanto arrasta define a velocidade. */
+const play = $('#play');
+play.addEventListener('pointerdown', e => {
+  if (e.target.closest('button')) return;
+  e.preventDefault(); play.setPointerCapture(e.pointerId);
+  drags.set(e.pointerId, { side: e.clientX < innerWidth / 2 ? 0 : 1, y0: e.clientY, y: e.clientY });
+});
+play.addEventListener('pointermove', e => { const d = drags.get(e.pointerId); if (d) d.y = e.clientY; });
+['pointerup', 'pointercancel'].forEach(n => play.addEventListener(n, e => drags.delete(e.pointerId)));
+addEventListener('keydown', e => { const k = e.key.toLowerCase(); if (['w', 's', 'arrowup', 'arrowdown'].includes(k)) { keys[k] = true; e.preventDefault(); } });
+addEventListener('keyup', e => keys[e.key.toLowerCase()] = false);
+addEventListener('resize', fit);
+addEventListener('contextmenu', e => e.preventDefault());
+const pause = () => { if (running) box('Pausa', 'Respirem. Quando os dois estiverem prontos, sigam.', 'CONTINUAR', resume); };
+$('#pause').onclick = pause;
+document.addEventListener('visibilitychange', () => document.hidden && pause());
+$('#go').onclick = () => action();
+$('#alt').onclick = newGame;
+
+function boot(saved) {
+  fit();
+  if (saved?.level) {
+    ({ level, lives, total } = saved); load(level);
+    box('Leva Junto', `Vocês estavam na fase ${level}.`, 'CONTINUAR', resume, true);
+  } else {
+    load(1);
+    box('Leva Junto 🤝', 'Um celular, duas pessoas, lado a lado. Cada uma move uma ponta da barra. Levem a bolinha até o círculo verde sem cair nos buracos. As estrelas são um desafio extra. As vidas são dos dois.', 'COMEÇAR', newGame);
+  }
+  fit();
+}
+window.claude?.hot?.snapshot?.(() => map && lives > 0 ? { level, lives, total: total - map.stars.filter(s => s.got).length } : {});
+window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data);
+</script>
+</body>
+</html>
