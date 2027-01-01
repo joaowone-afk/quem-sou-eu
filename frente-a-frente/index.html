@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Frente a Frente</title>
+<meta name="claude:search" content="Frente a Frente é um jogo de reflexos para duas pessoas no mesmo celular. Cada jogador fica de um lado da tela e disputa duelos rápidos: sinal verde, conta certa, cores, pares, relógio às cegas e cabo de guerra. Quem fizer os pontos primeiro vence.">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; overflow: hidden; background: #14121f; color: #fff;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif; user-select: none; -webkit-user-select: none; }
+  button { font: inherit; color: inherit; border: 0; cursor: pointer; touch-action: manipulation; }
+  #game { position: fixed; inset: 0; display: flex; flex-direction: column;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+  .side { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+    gap: 8px; padding: 12px; text-align: center; touch-action: none; }
+  #s0 { background: #b8275a; transform: rotate(180deg); }
+  #s1 { background: #1d5fbf; }
+  .top { width: 100%; display: flex; justify-content: space-between; align-items: center; font-weight: 800; }
+  .score { font-size: 2.2rem; line-height: 1; }
+  .msg { font-size: clamp(1rem, 4.6vw, 1.4rem); font-weight: 700; min-height: 2.6em; display: grid; place-items: center; }
+  .tap { width: 100%; max-width: 420px; flex: 1; max-height: 150px; min-height: 64px; border-radius: 24px; background: #fff;
+    color: #14121f; font-size: 1.9rem; font-weight: 900; box-shadow: 0 6px 0 rgba(0,0,0,.3); touch-action: none; }
+  .tap.down { transform: translateY(5px); box-shadow: 0 1px 0 rgba(0,0,0,.3); }
+  .tap:disabled { opacity: .4; }
+  #arena { height: 30%; min-height: 150px; flex: none; position: relative; display: grid; place-items: center;
+    background: #14121f; overflow: hidden; transition: background .08s; }
+  .face { position: absolute; left: 0; right: 0; height: 50%; display: grid; place-items: center; text-align: center;
+    font-weight: 900; font-size: min(11vw, 5.4vh); line-height: 1.1; white-space: nowrap; }
+  .face.a { top: 0; transform: rotate(180deg); }
+  .face.b { bottom: 0; }
+  #rope { position: absolute; left: 0; right: 0; top: 50%; height: 0; display: none; }
+  #knot { position: absolute; left: 50%; width: 56px; height: 56px; margin: -28px; border-radius: 50%; background: #ffd23f;
+    border: 6px solid #fff; transition: transform .08s; z-index: 2; }
+  .overlay { position: fixed; inset: 0; background: #14121f; display: flex; flex-direction: column; align-items: center;
+    justify-content: safe center; gap: 16px; padding: 24px; text-align: center; z-index: 5; overflow: auto; }
+  .overlay[hidden] { display: none; }
+  h1 { font-size: clamp(2.2rem, 11vw, 3.6rem); line-height: 1; }
+  h1 span { color: #ff5c8a; } h1 em { color: #5aa2ff; font-style: normal; }
+  p { max-width: 360px; line-height: 1.45; opacity: .9; }
+  .opts { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+  .opt { background: #2c2942; border-radius: 14px; padding: 12px 18px; font-weight: 700; }
+  .opt[aria-pressed="true"] { background: #ffd23f; color: #14121f; }
+  .go { background: #ffd23f; color: #14121f; border-radius: 18px; padding: 16px 44px; font-size: 1.4rem; font-weight: 900; }
+  small { opacity: .6; }
+  #quit { position: absolute; right: 8px; top: 50%; translate: 0 -50%; z-index: 3; width: 34px; height: 34px;
+    border-radius: 50%; background: rgba(0,0,0,.45); font-weight: 800; }
+</style>
+</head>
+<body>
+<main id="game">
+  <section class="side" id="s0">
+    <div class="msg" aria-live="polite"></div>
+    <button class="tap">BATE!</button>
+    <div class="top"><span>ROSA</span><span class="score">0</span></div>
+  </section>
+  <div id="arena">
+    <div class="face a"></div><div class="face b"></div>
+    <div id="rope"><div id="knot"></div></div>
+    <button id="quit" aria-label="Sair para o menu">✕</button>
+  </div>
+  <section class="side" id="s1">
+    <div class="msg" aria-live="polite"></div>
+    <button class="tap">BATE!</button>
+    <div class="top"><span>AZUL</span><span class="score">0</span></div>
+  </section>
+</main>
+
+<div class="overlay" id="menu">
+  <h1><span>FRENTE</span><br>a<br><em>FRENTE</em></h1>
+  <p>Um celular, duas pessoas. Deitem o aparelho na mesa e fiquem um de cada lado. Cada duelo tem uma regra: leia, espere e bata antes do outro.</p>
+  <p><b>Bateu errado, o ponto é do adversário.</b></p>
+  <div class="opts" role="group" aria-label="Pontos para vencer">
+    <button class="opt" data-goal="5" aria-pressed="false">5 pontos</button>
+    <button class="opt" data-goal="7" aria-pressed="true">7 pontos</button>
+    <button class="opt" data-goal="11" aria-pressed="false">11 pontos</button>
+  </div>
+  <button class="go" id="start">JOGAR</button>
+  <small>No computador: Rosa usa a tecla A, Azul usa a tecla L.</small>
+</div>
+
+<div class="overlay" id="end" hidden>
+  <h1 id="winner"></h1>
+  <p id="final"></p>
+  <p id="dare"></p>
+  <button class="go" id="again">REVANCHE</button>
+  <button class="opt" id="back">Menu</button>
+</div>
+
+<script>
+const $ = s => document.querySelector(s);
+const sides = [0, 1].map(i => {
+  const el = $('#s' + i);
+  return { el, msg: el.querySelector('.msg'), btn: el.querySelector('.tap'), sc: el.querySelector('.score') };
+});
+const faces = document.querySelectorAll('.face');
+const arena = $('#arena');
+const NAMES = ['ROSA', 'AZUL'];
+const DARES = [
+  'imitar um bicho até o outro adivinhar', 'buscar um copo d’água para quem venceu',
+  'fazer um elogio sincero', 'cantar um refrão sem rir', 'fazer uma dancinha de 10 segundos',
+  'falar como locutor de rádio até a revanche', 'contar a pior piada que souber'
+];
+let goal = 7, score = [0, 0], timers = [], onTap = null, deck = [], audio = null;
+
+const rand = n => Math.floor(Math.random() * n);
+const pick = a => a[rand(a.length)];
+const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = rand(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const later = (fn, ms) => timers.push(setTimeout(fn, ms));
+const clearAll = () => { timers.forEach(clearTimeout); timers = []; onTap = null; };
+
+function beep(freq, dur = .12, type = 'square') {
+  try {
+    audio ||= new (window.AudioContext || window.webkitAudioContext)();
+    const o = audio.createOscillator(), g = audio.createGain();
+    o.type = type; o.frequency.value = freq;
+    g.gain.setValueAtTime(.12, audio.currentTime);
+    g.gain.exponentialRampToValueAtTime(.001, audio.currentTime + dur);
+    o.connect(g).connect(audio.destination);
+    o.start(); o.stop(audio.currentTime + dur);
+  } catch {}
+}
+
+function show(text, color = '', bg = '') {
+  faces.forEach(f => { f.textContent = text; f.style.color = color; });
+  arena.style.background = bg;
+}
+const say = (a, b = a) => { sides[0].msg.textContent = a; sides[1].msg.textContent = b; };
+const enable = on => sides.forEach(s => s.btn.disabled = !on);
+const drawScore = () => sides.forEach((s, i) => s.sc.textContent = score[i]);
+
+/* Duelo de sinal: vão passando cartas; bater só quando a carta for a certa. */
+function signal(makeCard, reason) {
+  let live = false, left = 2 + rand(4);
+  const next = () => {
+    const good = left-- <= 0;
+    const card = makeCard(good);
+    live = good;
+    show(card.text, card.color, card.bg);
+    beep(good ? 420 : 380, .05, 'sine');
+    if (!good) later(next, card.ms || 1300);
+    else later(() => { live = false; show('…'); say('Ninguém bateu! De novo.'); left = 1 + rand(3); later(next, 1200); }, 3000);
+  };
+  onTap = p => {
+    if (live) finish(p, 'Na mosca!', reason);
+    else finish(1 - p, NAMES[p] + ' queimou a largada!', reason);
+  };
+  later(next, 900);
+}
+
+const DUELS = [
+  { name: 'SINAL VERDE', rule: 'Bata quando a tela ficar VERDE', run() {
+    signal(good => good ? { text: 'JÁ!', bg: '#12a150' }
+      : { text: pick(['espere…', 'calma…', 'VERDE?', 'quase…']), bg: pick(['#a32222', '#b45309', '#6d28d9', '#14121f']), ms: 700 + rand(1200) },
+      'Verde é verde.');
+  } },
+  { name: 'CONTA CERTA', rule: 'Bata quando a conta estiver CERTA', run() {
+    signal(good => {
+      const a = 2 + rand(8), b = 2 + rand(8), times = Math.random() < .5;
+      const r = times ? a * b : a + b;
+      const shown = good ? r : r + pick([-2, -1, 1, 2]);
+      return { text: `${a} ${times ? '×' : '+'} ${b} = ${shown}`, ms: 1900 };
+    }, 'Matemática não perdoa.');
+  } },
+  { name: 'COR CERTA', rule: 'Bata quando a PALAVRA combinar com a COR da letra', run() {
+    const cs = [['VERMELHO', '#ff4d4d'], ['AZUL', '#4d9fff'], ['VERDE', '#3ddc6d'], ['AMARELO', '#ffd23f']];
+    signal(good => {
+      const w = rand(4), c = good ? w : (w + 1 + rand(3)) % 4;
+      return { text: cs[w][0], color: cs[c][1], ms: 1300 };
+    }, 'Vale a cor e a palavra juntas.');
+  } },
+  { name: 'PARES', rule: 'Bata quando os dois bichos forem IGUAIS', run() {
+    const z = ['🐶', '🐱', '🦊', '🐻', '🐼', '🐸', '🐵', '🐷'];
+    signal(good => {
+      const a = rand(z.length), b = good ? a : (a + 1 + rand(z.length - 1)) % z.length;
+      return { text: z[a] + '  ' + z[b], ms: 1000 };
+    }, 'Olho vivo.');
+  } },
+  { name: 'QUEM VOA?', rule: 'Bata quando aparecer um bicho que VOA', run() {
+    let bag = [];
+    signal(good => {
+      if (!good && !bag.length) bag = shuffle(['🐘', '🐢', '🐄', '🐍', '🐊', '🐎', '🐖', '🐈', '🦒', '🐇']);
+      return { text: good ? pick(['🦅', '🦋', '🐝', '🦇', '🦜', '🦉']) : bag.pop(), ms: 900 };
+    }, 'Só vale quem tem asa e usa.');
+  } },
+  { name: 'RELÓGIO CEGO', rule: 'O cronômetro some. Bata o mais perto de 5,00 s', run() {
+    const times = [null, null];
+    let t0 = null;
+    const fmt = t => t.toFixed(2).replace('.', ',') + ' s';
+    const tick = () => {
+      const t = (performance.now() - t0) / 1000;
+      if (t < 2) { show(fmt(t)); later(tick, 40); } else show('🙈');
+    };
+    const end = () => {
+      const d = times.map(t => t === null ? Infinity : Math.abs(t - 5));
+      show('5,00 s');
+      const msg = times.map(t => t === null ? 'não bateu' : fmt(t));
+      const w = d[0] === d[1] ? -1 : d[0] < d[1] ? 0 : 1;
+      finish(w, w < 0 ? 'Empate!' : NAMES[w] + ' chegou mais perto!', `Rosa: ${msg[0]} · Azul: ${msg[1]}`);
+    };
+    later(() => {
+      t0 = performance.now(); beep(700); tick();
+      later(end, 10000);
+      onTap = p => {
+        if (times[p] !== null) return;
+        times[p] = (performance.now() - t0) / 1000;
+        sides[p].btn.disabled = true; sides[p].msg.textContent = 'Travado! 🤫'; beep(520);
+        if (times[0] !== null && times[1] !== null) { onTap = null; later(end, 500); }
+      };
+    }, 900);
+  } },
+  { name: 'CABO DE GUERRA', rule: 'Bata MUITO para puxar a bola até o seu lado', run() {
+    let pos = 0;
+    const knot = $('#knot');
+    const draw = () => knot.style.transform = `translateY(${pos * arena.clientHeight * .4}px)`;
+    $('#rope').style.display = 'block'; draw();
+    later(() => {
+      show(''); say('PUXA! 💪'); beep(880, .25);
+      onTap = p => {
+        pos += p ? .08 : -.08; draw(); beep(200 + p * 90, .04);
+        if (Math.abs(pos) >= .99) finish(p, NAMES[p] + ' puxou tudo!', 'Dedos de aço.');
+      };
+    }, 900);
+  } }
+];
+
+function finish(w, title, detail) {
+  clearAll(); enable(false);
+  if (w >= 0) { score[w]++; drawScore(); beep(w ? 660 : 550, .3, 'triangle'); navigator.vibrate?.(80); }
+  say(title, title);
+  sides.forEach((s, i) => {
+    s.msg.textContent = (w < 0 ? '' : i === w ? '🏆 +1 · ' : '😬 ') + title + ' ' + detail;
+  });
+  if (w >= 0 && score[w] >= goal) later(() => endGame(w), 1800);
+  else later(round, 2600);
+}
+
+function round() {
+  clearAll(); enable(false);
+  $('#rope').style.display = 'none';
+  if (!deck.length) deck = shuffle(DUELS.slice());
+  const duel = deck.pop();
+  show(duel.name);
+  say(duel.rule);
+  let n = 3;
+  const count = () => {
+    if (n === 0) { show('…'); enable(true); duel.run(); return; }
+    sides.forEach(s => s.btn.textContent = n);
+    beep(300, .08); n--; later(count, 800);
+  };
+  later(() => { count(); later(() => sides.forEach(s => s.btn.textContent = 'BATE!'), 2400); }, 900);
+}
+
+function startGame() {
+  score = [0, 0]; deck = []; drawScore();
+  $('#menu').hidden = true; $('#end').hidden = true;
+  sides.forEach(s => s.btn.textContent = 'BATE!');
+  navigator.wakeLock?.request('screen').catch(() => {});
+  round();
+}
+
+function endGame(w) {
+  clearAll();
+  $('#winner').textContent = NAMES[w] + ' VENCEU! 🎉';
+  $('#winner').style.color = w ? '#5aa2ff' : '#ff5c8a';
+  $('#final').textContent = `Rosa ${score[0]} × ${score[1]} Azul`;
+  $('#dare').textContent = `Prenda para ${NAMES[1 - w]}: ${pick(DARES)}.`;
+  $('#end').hidden = false;
+}
+
+function tap(p) {
+  const b = sides[p].btn;
+  if (b.disabled) return;
+  b.classList.add('down'); setTimeout(() => b.classList.remove('down'), 90);
+  onTap?.(p);
+}
+
+sides.forEach((s, p) => s.btn.addEventListener('pointerdown', e => { e.preventDefault(); tap(p); }));
+addEventListener('keydown', e => {
+  if (e.repeat) return;
+  const k = e.key.toLowerCase();
+  if (k === 'a') tap(0);
+  if (k === 'l') tap(1);
+});
+addEventListener('contextmenu', e => e.preventDefault());
+document.querySelectorAll('[data-goal]').forEach(b => b.onclick = () => {
+  goal = +b.dataset.goal;
+  document.querySelectorAll('[data-goal]').forEach(x => x.setAttribute('aria-pressed', x === b));
+});
+const toMenu = () => { clearAll(); $('#end').hidden = true; $('#menu').hidden = false; };
+$('#start').onclick = startGame;
+$('#again').onclick = startGame;
+$('#back').onclick = toMenu;
+$('#quit').onclick = toMenu;
+</script>
+</body>
+</html>
