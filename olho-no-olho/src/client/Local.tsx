@@ -1,18 +1,28 @@
 // Duas pessoas no mesmo aparelho: uma tela neutra separa as vezes.
 import { useState } from 'react';
 import { CHARACTERS } from '../shared/characters';
-import { apply, newRound, other, type Action, type Seat } from '../shared/game';
+import { apply, newRound, other, type Action, type Seat, type State } from '../shared/game';
 import { Board } from './Board';
 import { Face } from './Face';
 import { name } from './name';
 
-export function Local() {
-  const [state, setState] = useState(() => newRound());
+export interface Saved {
+  state: State;
+  intro: Seat | null;
+  down: [number[], number[]];
+}
+
+export const snapshot: { current?: Saved } = {};
+
+export function Local({ saved }: { saved?: Saved }) {
+  const [state, setState] = useState(() => saved?.state ?? newRound());
+  // Sempre volta pela tela neutra, para não mostrar o segredo à pessoa errada.
   const [covered, setCovered] = useState(true);
   /** Antes da 1ª pergunta, cada um vê o próprio personagem para poder responder. */
-  const [intro, setIntro] = useState<Seat | null>(state.turn);
-  const [down, setDown] = useState<[number[], number[]]>([[], []]);
+  const [intro, setIntro] = useState<Seat | null>(saved ? saved.intro : state.turn);
+  const [down, setDown] = useState<[number[], number[]]>(saved?.down ?? [[], []]);
   const holder = intro ?? state.turn;
+  snapshot.current = { state, intro, down };
 
   const act = (a: Action) => {
     const next = apply(state, a);

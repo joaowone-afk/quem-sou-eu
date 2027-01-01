@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { CHARACTERS } from '../shared/characters';
 import { Face } from './Face';
-import { Local } from './Local';
+import { Local, type Saved } from './Local';
 
-export function App() {
-  const [playing, setPlaying] = useState(false);
-  if (playing) return <Local />;
+export function App({ saved }: { saved?: Saved }) {
+  const [playing, setPlaying] = useState(!!saved);
+  if (playing) return <Local saved={saved} />;
 
   return (
     <main className="mx-auto max-w-sm p-6 text-center">
