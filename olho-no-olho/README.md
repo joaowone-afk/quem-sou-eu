@@ -6,7 +6,7 @@ Jogo de dedução para dois: cada pessoa recebe um personagem secreto entre 24 e
 
 Abra o arquivo [`olho-no-olho.html`](olho-no-olho.html) no navegador. Não precisa de internet nem de instalar nada.
 
-Jogo para **dois, em um só celular**. No começo cada um vê o próprio personagem. Na sua vez, faça uma pergunta de sim ou não **em voz alta**, ouça a resposta, toque nas cartas para abaixar quem não pode ser e toque em **Passar o celular**. Quando souber quem é, use **Dar palpite** (errar perde a partida). Uma tela neutra aparece entre as vezes.
+**Com dois aparelhos** (página no Claude, precisa de internet): um escolhe Jogador 1 e o outro Jogador 2, e a partida fica sincronizada. **Em um aparelho só** (funciona offline): no começo cada um vê o próprio personagem. Na sua vez, faça uma pergunta de sim ou não **em voz alta**, ouça a resposta, toque nas cartas para abaixar quem não pode ser e toque em **Passar o celular**. Quando souber quem é, use **Dar palpite** (errar perde a partida). Uma tela neutra aparece entre as vezes.
 
 Fechar ou recarregar a página recomeça o jogo.
 

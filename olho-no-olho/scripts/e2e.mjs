@@ -19,7 +19,7 @@ try {
 
   await page.goto(FILE);
   await page.screenshot({ path: 'e2e-output/inicio.png' });
-  await click('Jogar');
+  await click('Jogar em um aparelho só');
   for (const n of [1, 2]) {
     await noSecret();
     await click(`Sou o Jogador ${n}`);
@@ -46,6 +46,52 @@ try {
   await page.getByText('venceu!').waitFor();
   await click('Jogar de novo');
   await click('Sou o Jogador 2'); // quem começa alterna
+
+  // Dois aparelhos, com um banco de mentira compartilhado no lugar do banco do Claude.
+  let stored = null;
+  const screens = [];
+  const device = async (kind) => {
+    const c = await browser.newContext({ ...devices[kind] });
+    await c.exposeFunction('dbSet', async (data) => {
+      stored = data;
+      await Promise.all(screens.map((p) => p.evaluate((d) => window.push?.(d), data)));
+    });
+    await c.exposeFunction('dbGet', () => stored);
+    await c.addInitScript(() => {
+      const snap = (d) => ({ exists: d !== null, data: () => d, metadata: { fromCache: false } });
+      window.claude = { use: async () => ({ doc: () => ({
+        set: (d) => window.dbSet(d),
+        onSnapshot: (next) => { window.push = (d) => next(snap(d)); window.dbGet().then(window.push); return () => {}; },
+      }) }) };
+    });
+    const p = await c.newPage();
+    p.on('pageerror', (e) => errors.push(e.message));
+    screens.push(p);
+    await p.goto(FILE);
+    return p;
+  };
+  const phone = await device('iPhone 13');
+  const tablet = await device('iPad Mini');
+  await phone.getByRole('button', { name: 'Sou o Jogador 1' }).click();
+  await phone.getByText('Jogador 1, seu personagem é').waitFor();
+  await tablet.getByRole('button', { name: 'Sou o Jogador 2' }).click();
+  await tablet.getByText('Vez do Jogador 1').waitFor();
+  await tablet.locator('[data-card="3"]').click();
+
+  await phone.getByRole('button', { name: 'Passar a vez para o Jogador 2' }).click();
+  await phone.getByText('Vez do Jogador 2').waitFor();
+  await tablet.getByRole('button', { name: 'Passar a vez para o Jogador 1' }).waitFor();
+  assert.equal(await tablet.locator('[data-card][aria-pressed="true"]').count(), 1);
+  assert.equal(await phone.locator('[data-card][aria-pressed="true"]').count(), 0);
+
+  await tablet.getByRole('button', { name: 'Dar palpite' }).click();
+  await tablet.locator(`[data-card="${stored.secrets[0]}"]`).click();
+  await tablet.getByRole('button', { name: 'Confirmar palpite' }).click();
+  await phone.getByText('Jogador 2 venceu!').waitFor();
+  await phone.screenshot({ path: 'e2e-output/dois.png' });
+  await phone.getByRole('button', { name: 'Jogar de novo' }).click();
+  await tablet.getByRole('button', { name: 'Passar a vez para o Jogador 1' }).waitFor();
+  assert.equal(await tablet.locator('[data-card][aria-pressed="true"]').count(), 0);
 
   assert.deepEqual(errors, []);
   console.log('e2e ok');

@@ -1,21 +1,26 @@
 import { useState } from 'react';
 import { CHARACTERS } from '../shared/characters';
-import { other, type Action, type State } from '../shared/game';
+import { other, type Action, type Seat, type State } from '../shared/game';
 import { Face } from './Face';
 import { name } from './name';
 
 interface Props {
   state: State;
+  /** Quem está olhando este tabuleiro. */
+  me: Seat;
+  passLabel: string;
+  /** Há uma jogada sendo enviada ao outro aparelho. */
+  busy?: boolean;
   act: (a: Action) => void;
   /** Cartas abaixadas por quem está com o celular. */
   down: number[];
   setDown: (down: number[]) => void;
 }
 
-export function Board({ state, act, down, setDown }: Props) {
+export function Board({ state, me, passLabel, busy, act, down, setDown }: Props) {
   const [guessing, setGuessing] = useState(false);
   const [target, setTarget] = useState<number | null>(null);
-  const me = state.turn;
+  const myTurn = state.turn === me;
   const over = state.winner !== null;
 
   const tap = (id: number) => {
@@ -62,26 +67,28 @@ export function Board({ state, act, down, setDown }: Props) {
             <>
               <p className="text-xl font-black">🎉 {name(state.winner!)} venceu!</p>
               <p className="mb-2 text-sm">
-                {name(me)} chutou <b>{CHARACTERS[state.guess!].name}</b> e {state.winner === me ? 'acertou' : 'errou'}. O
-                personagem do {name(other(me))} era <b>{CHARACTERS[state.secrets[other(me)]].name}</b>.
+                {name(state.turn)} chutou <b>{CHARACTERS[state.guess!].name}</b> e {state.winner === state.turn ? 'acertou' : 'errou'}. O
+                personagem do {name(other(state.turn))} era <b>{CHARACTERS[state.secrets[other(state.turn)]].name}</b>.
               </p>
-              <button className="btn btn-main w-full" onClick={() => act({ type: 'rematch' })}>Jogar de novo</button>
+              <button className="btn btn-main w-full" disabled={busy} onClick={() => act({ type: 'rematch' })}>Jogar de novo</button>
             </>
           ) : guessing ? (
             <>
               <p className="mb-2 text-sm">{target === null ? 'Toque no personagem do seu palpite.' : `Errar faz você perder. É ${CHARACTERS[target].name}?`}</p>
               <div className="flex gap-2">
                 <button className="btn flex-1" onClick={cancel}>Voltar</button>
-                <button className="btn btn-main flex-1" disabled={target === null} onClick={() => act({ type: 'guess', character: target! })}>
+                <button className="btn btn-main flex-1" disabled={target === null || !myTurn || busy} onClick={() => { act({ type: 'guess', character: target! }); cancel(); }}>
                   Confirmar palpite
                 </button>
               </div>
             </>
-          ) : (
+          ) : myTurn ? (
             <div className="flex gap-2">
-              <button className="btn btn-main flex-1" onClick={() => act({ type: 'pass' })}>Passar o celular</button>
+              <button className="btn btn-main flex-1" disabled={busy} onClick={() => act({ type: 'pass' })}>{passLabel}</button>
               <button className="btn" onClick={() => setGuessing(true)}>Dar palpite</button>
             </div>
+          ) : (
+            <p className="py-3 font-bold">Vez do {name(state.turn)}…</p>
           )}
         </div>
       </footer>

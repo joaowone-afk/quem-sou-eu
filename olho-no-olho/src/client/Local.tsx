@@ -69,6 +69,8 @@ export function Local({ saved }: { saved?: Saved }) {
     <Board
       key={`${state.round}-${holder}`}
       state={state}
+      me={holder}
+      passLabel="Passar o celular"
       act={act}
       down={down[holder]}
       setDown={(d) => setDown(holder === 0 ? [d, down[1]] : [down[0], d])}
