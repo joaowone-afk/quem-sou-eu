@@ -1,51 +1,71 @@
-// Duas pessoas no mesmo aparelho: uma tela neutra separa os turnos.
+// Duas pessoas no mesmo aparelho: uma tela neutra separa as vezes.
 import { useState } from 'react';
-import { apply, newRound, viewFor, type Action, type Seat } from '../shared/game';
+import { CHARACTERS } from '../shared/characters';
+import { apply, newRound, other, type Action, type Seat } from '../shared/game';
 import { Board } from './Board';
-
-const name = (s: Seat) => `Jogador ${s + 1}`;
+import { Face } from './Face';
+import { name } from './name';
 
 export function Local() {
   const [state, setState] = useState(() => newRound());
-  /** Quem está com o celular. */
-  const [holder, setHolder] = useState<Seat>(state.turn);
   const [covered, setCovered] = useState(true);
+  /** Antes da 1ª pergunta, cada um vê o próprio personagem para poder responder. */
+  const [intro, setIntro] = useState<Seat | null>(state.turn);
   const [down, setDown] = useState<[number[], number[]]>([[], []]);
-  const rival: Seat = holder === 0 ? 1 : 0;
-
-  const pass = () => { setHolder(state.turn); setCovered(true); };
+  const holder = intro ?? state.turn;
 
   const act = (a: Action) => {
-    if (a.type !== 'rematch') return setState(apply(state, holder, a) ?? state);
-    const one = apply(state, 0, a) ?? state;
-    const next = apply(one, 1, a) ?? one;
+    const next = apply(state, a);
     setState(next);
-    setDown([[], []]);
-    setHolder(next.turn);
+    if (a.type === 'guess') return;
+    if (a.type === 'rematch') {
+      setDown([[], []]);
+      setIntro(next.turn);
+    }
+    setCovered(true);
+  };
+
+  const seen = () => {
+    // Quem começa vê primeiro; depois o outro; então o jogo volta para quem começa.
+    setIntro(holder === state.turn ? other(holder) : null);
     setCovered(true);
   };
 
   if (covered) {
     return (
-      <main className="mx-auto flex min-h-dvh max-w-sm flex-col justify-center p-8 text-center">
+      <Screen>
         <p className="text-6xl">🙈</p>
         <p className="mt-4 opacity-70">Passe o celular para o</p>
         <h1 className="mb-2 text-4xl font-black">{name(holder)}</h1>
-        <p className="mb-6 text-sm opacity-70">{name(rival)}, não olhe!</p>
+        <p className="mb-6 text-sm opacity-70">{name(other(holder))}, não olhe!</p>
         <button className="btn btn-main" onClick={() => setCovered(false)}>Sou o {name(holder)}</button>
-      </main>
+      </Screen>
+    );
+  }
+
+  if (intro !== null) {
+    const c = CHARACTERS[state.secrets[intro]];
+    return (
+      <Screen>
+        <p className="opacity-70">{name(intro)}, seu personagem é</p>
+        <div className="mx-auto my-4 w-48 rounded-2xl bg-amber-100"><Face c={c} /></div>
+        <h1 className="mb-6 text-4xl font-black">{c.name}</h1>
+        <button className="btn btn-main" onClick={seen}>Já vi, passar o celular</button>
+      </Screen>
     );
   }
 
   return (
     <Board
       key={`${state.round}-${holder}`}
-      view={viewFor(state, holder)}
+      state={state}
       act={act}
-      rival={name(rival)}
       down={down[holder]}
       setDown={(d) => setDown(holder === 0 ? [d, down[1]] : [down[0], d])}
-      pass={pass}
     />
   );
+}
+
+function Screen({ children }: { children: React.ReactNode }) {
+  return <main className="mx-auto flex min-h-dvh max-w-sm flex-col justify-center p-8 text-center">{children}</main>;
 }

@@ -1,5 +1,4 @@
-// Personagens originais. Cada um precisa ter um conjunto de respostas diferente
-// dos demais (conferido em test/game.test.ts).
+// Personagens originais. Nenhum pode ter a mesma aparência de outro (conferido em test/game.test.ts).
 
 export type HairColor = 'preto' | 'castanho' | 'loiro' | 'ruivo' | 'branco';
 export type HairStyle = 'curto' | 'longo' | 'cacheado' | 'careca';
@@ -50,35 +49,3 @@ const ROWS: Row[] = [
 export const CHARACTERS: Character[] = ROWS.map(([name, g, skin, hair, style, traits], id) => ({
   id, name, woman: g === 'm', skin, hair, style, traits,
 }));
-
-export interface Question {
-  id: string;
-  group: string;
-  text: string;
-  test: (c: Character) => boolean;
-}
-
-const has = (t: Trait) => (c: Character) => c.traits.includes(t);
-const color = (h: HairColor) => (c: Character) => c.style !== 'careca' && c.hair === h;
-
-export const QUESTIONS: Question[] = [
-  { id: 'mulher', group: 'Pessoa', text: 'É mulher?', test: (c) => c.woman },
-  { id: 'careca', group: 'Cabelo', text: 'É careca?', test: (c) => c.style === 'careca' },
-  { id: 'longo', group: 'Cabelo', text: 'Tem cabelo comprido?', test: (c) => c.style === 'longo' },
-  { id: 'cacheado', group: 'Cabelo', text: 'Tem cabelo cacheado?', test: (c) => c.style === 'cacheado' },
-  { id: 'preto', group: 'Cabelo', text: 'Tem cabelo preto?', test: color('preto') },
-  { id: 'castanho', group: 'Cabelo', text: 'Tem cabelo castanho?', test: color('castanho') },
-  { id: 'loiro', group: 'Cabelo', text: 'Tem cabelo loiro?', test: color('loiro') },
-  { id: 'ruivo', group: 'Cabelo', text: 'Tem cabelo ruivo?', test: color('ruivo') },
-  { id: 'branco', group: 'Cabelo', text: 'Tem cabelo branco?', test: color('branco') },
-  { id: 'azuis', group: 'Rosto', text: 'Tem olhos azuis?', test: has('olhosAzuis') },
-  { id: 'narigao', group: 'Rosto', text: 'Tem nariz grande?', test: has('narigao') },
-  { id: 'dentes', group: 'Rosto', text: 'Está mostrando os dentes?', test: has('dentes') },
-  { id: 'sardas', group: 'Rosto', text: 'Tem sardas?', test: has('sardas') },
-  { id: 'barba', group: 'Rosto', text: 'Tem barba?', test: has('barba') },
-  { id: 'bigode', group: 'Rosto', text: 'Tem bigode?', test: has('bigode') },
-  { id: 'oculos', group: 'Acessórios', text: 'Usa óculos?', test: has('oculos') },
-  { id: 'chapeu', group: 'Acessórios', text: 'Usa chapéu?', test: has('chapeu') },
-  { id: 'brincos', group: 'Acessórios', text: 'Usa brincos?', test: has('brincos') },
-  { id: 'gravata', group: 'Acessórios', text: 'Usa gravata-borboleta?', test: has('gravata') },
-];

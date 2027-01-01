@@ -6,10 +6,7 @@ Jogo de dedução para dois: cada pessoa recebe um personagem secreto entre 24 e
 
 Abra o arquivo [`olho-no-olho.html`](olho-no-olho.html) no navegador. Não precisa de internet nem de instalar nada.
 
-- **Dois jogadores, um celular:** uma tela neutra aparece entre os turnos para o outro não ver seu personagem nem suas cartas.
-- **Contra o computador:** nível fácil (pergunta ao acaso) ou difícil (divide os suspeitos ao meio).
-
-Na sua vez, faça **uma pergunta** ou **dê um palpite**. O jogo responde sozinho, então ninguém erra nem mente. Toque nas cartas para abaixar quem não pode ser, ou use **Abaixar ⤵** para o jogo fazer isso. Palpite errado perde a partida.
+Jogo para **dois, em um só celular**. No começo cada um vê o próprio personagem. Na sua vez, faça uma pergunta de sim ou não **em voz alta**, ouça a resposta, toque nas cartas para abaixar quem não pode ser e toque em **Passar o celular**. Quando souber quem é, use **Dar palpite** (errar perde a partida). Uma tela neutra aparece entre as vezes.
 
 Fechar ou recarregar a página recomeça o jogo.
 
@@ -18,12 +15,12 @@ Fechar ou recarregar a página recomeça o jogo.
 ```bash
 npm install
 npm run dev        # http://localhost:5173
-npm test           # regras, personagens e computador
+npm test           # regras e personagens
 npm run build      # gera olho-no-olho.html
 npm run test:e2e   # depois do build (usa o Playwright instalado na máquina)
 ```
 
 ## Estrutura
 
-- `src/shared/` — personagens, perguntas, regras e o computador
+- `src/shared/` — personagens e regras
 - `src/client/` — telas em React

@@ -2,7 +2,7 @@
 
 > Este repositório também tem o **[VIRA O DISCO](vira-o-disco/)**, um jogo de linha do tempo musical com deploy próprio.
 >
-> E o **[OLHO NO OLHO](olho-no-olho/)**, um jogo de dedução para dois (descubra o personagem do rival).
+> E o **[OLHO NO OLHO](olho-no-olho/)**, um jogo de dedução para dois (um celular só, funciona offline).
 
 Jogo de festa **multiplayer online e em tempo real** para celulares. Uma pessoa cria a sala (HOST), compartilha o **link** ou o **QR Code**, e cada amigo entra pelo próprio celular. Cada jogador recebe um personagem secreto, coloca o celular na testa e faz perguntas de **SIM** ou **NÃO** até descobrir quem é.
 

@@ -14,44 +14,38 @@ try {
   const page = await ctx.newPage();
   page.on('pageerror', (e) => errors.push(e.message));
   const click = (name) => page.getByRole('button', { name }).click();
-  const ask = async (id) => { await click('Perguntar'); await page.locator(`[data-question="${id}"]`).click(); };
   const lowered = () => page.locator('[data-card][aria-pressed="true"]').count();
+  const noSecret = async () => assert.equal(await page.getByText('seu personagem é').count(), 0);
 
   await page.goto(FILE);
   await page.screenshot({ path: 'e2e-output/inicio.png' });
-  await click('Dois jogadores, um celular');
-  assert.equal(await page.locator('[data-card]').count(), 0);
-  await click('Sou o Jogador 1');
+  await click('Jogar');
+  for (const n of [1, 2]) {
+    await noSecret();
+    await click(`Sou o Jogador ${n}`);
+    await click('Já vi, passar o celular');
+  }
 
-  await ask('oculos');
-  await click(/Abaixar/);
-  const mine = await lowered();
-  assert.ok(mine > 0);
+  await click('Sou o Jogador 1');
+  assert.equal(await page.getByRole('button', { name: 'Perguntar' }).count(), 0);
+  await page.locator('[data-card="1"]').click();
+  await page.locator('[data-card="2"]').click();
   await page.waitForTimeout(400);
   await page.screenshot({ path: 'e2e-output/partida.png' });
-
   await click('Passar o celular');
-  await page.screenshot({ path: 'e2e-output/passe.png' });
-  assert.equal(await page.getByText('Seu personagem secreto').count(), 0);
+  await noSecret();
   await click('Sou o Jogador 2');
   assert.equal(await lowered(), 0); // as cartas de cada um ficam separadas
-  await ask('mulher');
   await click('Passar o celular');
   await click('Sou o Jogador 1');
-  assert.equal(await lowered(), mine);
+  assert.equal(await lowered(), 2);
 
   await click('Dar palpite');
   await page.locator('[data-card="0"]').click();
   await click('Confirmar palpite');
-  await page.getByText('O personagem do rival era').waitFor();
+  await page.getByText('venceu!').waitFor();
   await click('Jogar de novo');
   await click('Sou o Jogador 2'); // quem começa alterna
-  assert.equal(await lowered(), 0);
-
-  await page.goto(FILE);
-  await click('Difícil');
-  await ask('mulher');
-  await page.getByTestId('log').getByText(/Computador:/).waitFor();
 
   assert.deepEqual(errors, []);
   console.log('e2e ok');
