@@ -3,7 +3,11 @@
  * Este arquivo é importado pelos dois lados — mantenha-o sem dependências.
  */
 
-export type Phase = 'lobby' | 'prepare' | 'showcase' | 'turn' | 'finished';
+/**
+ * review: depois da apresentação geral, quem o grupo achar que não conhece o próprio personagem
+ * toca TROCAR no próprio celular (o novo aparece na testa dele). O HOST inicia as perguntas.
+ */
+export type Phase = 'lobby' | 'prepare' | 'showcase' | 'review' | 'turn' | 'finished';
 
 /**
  * Etapas de um turno:
@@ -44,6 +48,15 @@ export interface PublicPlayer {
   turnMs: number | null;
   /** quantas perguntas já respondeu (SIM/NÃO) */
   questions: number;
+  /** quantas vezes o personagem foi trocado na etapa de troca */
+  swaps: number;
+}
+
+/** Troca em andamento: o celular do jogador mostra o novo personagem na testa. */
+export interface SwapView {
+  playerId: string;
+  stage: 'countdown' | 'reveal';
+  stageEndsAt: number;
 }
 
 export interface LastAnswer {
@@ -87,6 +100,7 @@ export interface RoomView {
   serverNow: number;
   phaseEndsAt: number | null; // prepare / showcase
   turn: TurnView | null;
+  swap: SwapView | null;
   /** personagens de OUTROS jogadores que você está autorizado a ver agora */
   visible: Record<string, Character>;
   /** seu próprio personagem — só na apresentação (celular na testa), na revelação do seu turno ou após acertar */
@@ -124,6 +138,8 @@ export interface ClientEvents {
   'host:start': undefined;
   'host:playAgain': undefined;
   'host:transfer': { playerId: string };
+  'host:beginTurns': undefined;
+  'review:swap': undefined;
   'turn:reveal': undefined;
   'turn:check': undefined;
   'turn:answer': { answer: Answer };
@@ -150,6 +166,7 @@ export const DURATIONS = {
   prepare: 5_000,
   showcase: 10_000,
   countdown: 5_000,
+  swapCountdown: 4_000,
   reveal: 5_000,
 };
 

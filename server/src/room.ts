@@ -8,6 +8,7 @@ import {
   type PublicPlayer,
   type ResultRow,
   type RoomView,
+  type SwapView,
   type Settings,
   type TurnStage,
 } from '../../shared/protocol.js';
@@ -58,6 +59,7 @@ export interface Player {
   checks: number;
   /** quantas vezes já foi a vez dele nesta partida */
   turnsTaken: number;
+  swaps: number;
 }
 
 interface Turn {
@@ -85,6 +87,7 @@ export class Room {
   phase: Phase = 'lobby';
   phaseEndsAt: number | null = null;
   turn: Turn | null = null;
+  swap: SwapView | null = null;
   results: ResultRow[] | null = null;
   lastAnswer: LastAnswer | null = null;
   matchNumber = 0;
@@ -111,7 +114,7 @@ export class Room {
   // ------------------------------------------------------------------ jogadores
 
   get inGame() {
-    return this.phase === 'prepare' || this.phase === 'showcase' || this.phase === 'turn';
+    return this.phase === 'prepare' || this.phase === 'showcase' || this.phase === 'review' || this.phase === 'turn';
   }
 
   addPlayer(rawName: string): Player {
@@ -134,6 +137,7 @@ export class Room {
       questions: 0,
       checks: 0,
       turnsTaken: 0,
+      swaps: 0,
     };
     if (this.inGame) {
       // Entrada autorizada no meio da partida: recebe personagem exclusivo e vai para o fim da fila.
@@ -215,6 +219,10 @@ export class Room {
       return;
     }
     if (wasCurrent) this.nextTurn(idx - 1); // o próximo ocupa a posição de quem saiu
+    if (this.swap?.playerId === playerId) {
+      this.clearTimer();
+      this.swap = null;
+    }
     this.touch();
   }
 
@@ -295,6 +303,7 @@ export class Room {
         questions: 0,
         checks: 0,
         turnsTaken: 0,
+        swaps: 0,
       });
       this.usedCharacters.add(chars[i].name);
     });
@@ -303,14 +312,16 @@ export class Room {
     this.results = null;
     this.lastAnswer = null;
     this.turn = null;
+    this.swap = null;
     this.phase = 'prepare';
     this.phaseEndsAt = Date.now() + dur(DURATIONS.prepare);
     this.schedule(dur(DURATIONS.prepare), () => {
       this.phase = 'showcase';
       this.phaseEndsAt = Date.now() + dur(DURATIONS.showcase);
       this.schedule(dur(DURATIONS.showcase), () => {
+        // Fim das conferências gerais: o grupo decide se alguém precisa trocar de personagem
         this.phaseEndsAt = null;
-        this.nextTurn(-1);
+        this.phase = 'review';
         this.touch();
       });
       this.touch();
@@ -324,11 +335,54 @@ export class Room {
     this.clearTimer();
     this.phase = 'lobby';
     this.turn = null;
+    this.swap = null;
     this.results = null;
     this.lastAnswer = null;
     for (const p of this.players.values()) {
-      Object.assign(p, { character: null, finished: false, finishPosition: null, turnMs: null, questions: 0, checks: 0, turnsTaken: 0 });
+      Object.assign(p, { character: null, finished: false, finishPosition: null, turnMs: null, questions: 0, checks: 0, turnsTaken: 0, swaps: 0 });
     }
+    this.touch();
+  }
+
+  // ---------------------------------------------------------------- troca de personagem
+
+  /**
+   * O próprio jogador toca TROCAR (o grupo disse que ele não conhece quem está na testa).
+   * Sorteia um novo, sem repetir, e mostra na testa dele: 4 s de aviso + 5 s.
+   */
+  swapCharacter(targetId: string) {
+    if (this.phase !== 'review') fail('A troca só pode ser feita antes das perguntas começarem.');
+    if (this.swap) fail(`Aguarde a troca de ${this.players.get(this.swap.playerId)?.name ?? 'outro jogador'} terminar.`);
+    const target = this.players.get(targetId) ?? fail('Jogador não encontrado.');
+    const taken = new Set([...this.players.values()].map((x) => x.character?.name).filter(Boolean) as string[]);
+    const avoid = new Set([...this.usedCharacters, ...taken]);
+    const [c] = this.bank.draw(1, this.settings.categories, avoid).filter((x) => !taken.has(x.name));
+    if (!c) fail('Não há mais personagens disponíveis nas categorias escolhidas.');
+    target.character = c;
+    target.swaps++;
+    this.usedCharacters.add(c.name);
+    const s: SwapView = { playerId: targetId, stage: 'countdown', stageEndsAt: Date.now() + dur(DURATIONS.swapCountdown) };
+    this.swap = s;
+    this.schedule(dur(DURATIONS.swapCountdown), () => {
+      if (this.swap !== s) return;
+      s.stage = 'reveal';
+      s.stageEndsAt = Date.now() + dur(DURATIONS.reveal);
+      this.schedule(dur(DURATIONS.reveal), () => {
+        if (this.swap !== s) return;
+        this.swap = null;
+        this.touch();
+      });
+      this.touch();
+    });
+    this.touch();
+  }
+
+  /** HOST encerra a etapa de troca e começa a primeira vez. */
+  beginTurns(byId: string) {
+    this.requireHost(byId);
+    if (this.phase !== 'review') fail('As perguntas já começaram.');
+    if (this.swap) fail('Aguarde a troca em andamento terminar.');
+    this.nextTurn(-1);
     this.touch();
   }
 
@@ -471,6 +525,7 @@ export class Room {
     if (viewer?.character) {
       // Apresentação: cada celular mostra o PRÓPRIO personagem (está na testa, para os outros lerem)
       if (this.phase === 'showcase' || this.phase === 'finished') own = viewer.character;
+      else if (this.phase === 'review' && this.swap?.playerId === viewerId && this.swap.stage === 'reveal') own = viewer.character;
       else if (this.phase === 'turn' && viewer.finished) own = viewer.character;
       else if (this.phase === 'turn' && t?.playerId === viewerId && t.stage === 'reveal') own = viewer.character;
     }
@@ -497,6 +552,7 @@ export class Room {
             round: t.round,
           }
         : null,
+      swap: this.swap ? { ...this.swap } : null,
       visible,
       own,
       results: this.results,
@@ -515,6 +571,7 @@ export class Room {
       finishPosition: p.finishPosition,
       turnMs: p.turnMs,
       questions: p.questions,
+      swaps: p.swaps,
     };
   }
 

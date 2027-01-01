@@ -103,6 +103,7 @@ export class RoomConn {
     const ws = new WebSocket(wsUrl(this.code));
     this.ws = ws;
     ws.onopen = () => {
+      if (this.ws !== ws) return;
       this.retry = 0;
       this.lastMsg = Date.now();
       this.setStatus('online');
@@ -111,6 +112,7 @@ export class RoomConn {
       this.h.open();
     };
     ws.onmessage = (ev) => {
+      if (this.ws !== ws) return; // conexão antiga, já dada como perdida
       this.lastMsg = Date.now();
       let m: WireOut;
       try {
@@ -132,21 +134,25 @@ export class RoomConn {
         this.stopped = true; // não reconecta: outra aba assumiu
       }
     };
-    ws.onclose = () => {
-      if (this.ws !== ws) return;
-      window.clearInterval(this.heartbeat);
-      this.failAll('Conexão perdida.');
-      if (this.stopped) {
-        this.setStatus('idle');
-        return;
-      }
-      this.setStatus('offline');
-      const delay = Math.min(3000, 400 * 2 ** this.retry++);
-      this.retryTimer = window.setTimeout(() => this.open(), delay);
-    };
+    ws.onclose = () => this.dropped(ws);
     ws.onerror = () => {
       /* onclose cuida da reconexão */
     };
+  }
+
+  /** Conexão caiu (ou foi dada como morta): avisa e agenda a reconexão. */
+  private dropped(ws: WebSocket) {
+    if (this.ws !== ws) return;
+    this.ws = null;
+    window.clearInterval(this.heartbeat);
+    this.failAll('Conexão perdida.');
+    if (this.stopped) {
+      this.setStatus('idle');
+      return;
+    }
+    this.setStatus('offline');
+    const delay = Math.min(3000, 400 * 2 ** this.retry++);
+    this.retryTimer = window.setTimeout(() => this.open(), delay);
   }
 
   /** Envia ping; se o servidor ficou mudo por muito tempo, força reconexão. */
@@ -162,11 +168,14 @@ export class RoomConn {
     }
     if (ws.readyState !== WebSocket.OPEN) return;
     if (Date.now() - this.lastMsg > (urgent ? 12_000 : 25_000)) {
+      // Sem internet o navegador pode levar muito tempo para concluir o close():
+      // dá a conexão como perdida agora e reconecta sem esperar.
       try {
         ws.close();
       } catch {
         /* ignore */
       }
+      this.dropped(ws);
       return;
     }
     ws.send(JSON.stringify({ e: 'ping' }));

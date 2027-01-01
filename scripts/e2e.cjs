@@ -171,6 +171,24 @@ async function main() {
     check(b2.every((b, i) => b - b1[i] >= Math.ceil(10 * SCALE) - 1 + 4), `bips da contagem de 10 s + sininho (${b2.map((b, i) => b - b1[i]).join(', ')})`);
     await shot(bia, '04b-sininho');
 
+    // ---------------------------------------------------------------- troca de personagem
+    log('Etapa de troca: Bia toca TROCAR no próprio celular');
+    await bia.page.getByTestId('swap-btn').waitFor({ timeout: 6000 });
+    check(await caio.page.getByText(/Aguardando o HOST começar/).isVisible(), 'quem não é HOST aguarda o início das perguntas');
+    await shot(bia, '04c-trocar');
+    await bia.page.getByTestId('swap-btn').click();
+    await bia.page.getByRole('button', { name: /SIM, TROCAR/ }).click();
+    await bia.page.getByTestId('swap-name').waitFor({ timeout: 8000 });
+    const novo = (await bia.page.getByTestId('swap-name').innerText()).trim();
+    check(novo.toUpperCase() !== seen['Bia Souza'].toUpperCase(), `Bia recebeu outro personagem na testa (${seen['Bia Souza']} → ${novo})`);
+    check(await host.page.getByText(/OLHE A TESTA DE BIA SOUZA/).isVisible(), 'os outros são avisados para olhar a testa da Bia');
+    check(!(await host.page.content()).toUpperCase().includes(novo.toUpperCase()), 'o novo personagem NÃO aparece na tela dos outros');
+    await shot(bia, '04d-troca-testa');
+    seen['Bia Souza'] = novo;
+    await bia.page.getByTestId('look-up').waitFor({ timeout: 8000 });
+    check(!(await bia.page.content()).toUpperCase().includes(novo.toUpperCase()), 'sininho e o novo nome some do celular da Bia');
+    await host.page.getByRole('button', { name: /COMEÇAR AS PERGUNTAS/ }).click();
+
     // ---------------------------------------------------------------- vez do Caio
     log('Vez do Caio: REVELAR, CONFERIR e resposta SIM');
     await caio.page.getByText('É A SUA VEZ!').waitFor({ timeout: 8000 });

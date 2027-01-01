@@ -25,6 +25,12 @@ after(async () => {
   await server.close();
 });
 
+/** Espera a etapa de troca e o HOST começa as perguntas. */
+async function begin(host: Client) {
+  await host.until((s) => s.phase === 'review');
+  assert.ok((await host.emit('host:beginTurns')).ok);
+}
+
 class Client {
   ws: WebSocket | null = null;
   code = '';
@@ -114,6 +120,7 @@ function assertNoLeak(c: Client) {
       const authorized =
         s.phase === 'showcase' ||
         s.phase === 'finished' ||
+        (s.phase === 'review' && s.swap?.playerId === s.youId && s.swap.stage === 'reveal') ||
         me?.finished ||
         (s.phase === 'turn' && s.turn?.playerId === s.youId && s.turn.stage === 'reveal');
       assert.ok(authorized, `${c.label} recebeu o próprio personagem sem autorização (${s.phase}/${s.turn?.stage})`);
@@ -155,6 +162,28 @@ test('partida completa com 3 jogadores: ordem, apresentação, revelação, resp
   }
   const chars = Object.fromEntries(all.map((x, i) => [x.session!.playerId, show[i].own!.name]));
   assert.equal(new Set(Object.values(chars)).size, 3, 'personagens não se repetem');
+
+  // Etapa de troca: depois das conferências gerais
+  const review = await Promise.all(all.map((x) => x.until((s) => s.phase === 'review')));
+  for (const s of review) {
+    assert.equal(s.own, null, 'na etapa de troca ninguém vê o próprio personagem');
+    assert.deepEqual(s.visible, {}, 'nem o dos outros na tela');
+  }
+  const bId = b.session!.playerId;
+  assert.equal((await b.emit('host:beginTurns')).ok, false, 'só o HOST começa as perguntas');
+  assert.ok((await b.emit('review:swap')).ok, 'o próprio jogador troca no seu celular');
+  assert.equal((await c.emit('review:swap')).ok, false, 'uma troca por vez');
+  assert.equal((await host.emit('host:beginTurns')).ok, false, 'espera a troca terminar');
+  const sw = await b.until((s) => s.swap?.stage === 'reveal');
+  assert.ok(sw.own && sw.own.name !== chars[bId], 'novo personagem aparece na testa de quem trocou');
+  assert.ok(!Object.values(chars).includes(sw.own!.name), 'sem repetir personagens');
+  assert.equal(host.state!.own, null);
+  assert.deepEqual(host.state!.visible, {}, 'outros leem na testa, não na própria tela');
+  chars[bId] = sw.own!.name;
+  const done = await b.until((s) => s.phase === 'review' && s.swap === null);
+  assert.equal(done.own, null, 'depois da troca o nome some');
+  assert.equal(done.players.find((p) => p.id === bId)!.swaps, 1);
+  assert.ok((await host.emit('host:beginTurns')).ok);
 
   // Turno 1 = primeiro da ordem (c)
   const t1 = await c.until((s) => s.phase === 'turn');
@@ -264,6 +293,7 @@ test('reconexão recupera a sessão e o estado; HOST desconectado é aguardado',
   const { host, others, code } = await setupRoom(2);
   const [b] = others;
   assert.ok((await host.emit('host:start')).ok);
+  await begin(host);
   await b.until((s) => s.phase === 'turn');
 
   // b cai e volta com o token salvo
@@ -314,6 +344,7 @@ test('entrada após o início só com autorização; remover jogador da vez pass
   const st = await host.until((s) => s.players.length === 4);
   assert.equal(st.players[3].name, 'Atrasado');
 
+  await begin(host);
   const t = await host.until((s) => s.phase === 'turn');
   assert.equal(t.turn!.playerId, host.session!.playerId);
   // HOST não pode se remover; remove o próximo jogador

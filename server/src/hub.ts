@@ -219,6 +219,17 @@ export class RoomHost {
         return null;
       }
 
+      case 'host:beginTurns': {
+        const { room, pid } = this.me(conn);
+        room.beginTurns(pid);
+        return null;
+      }
+      case 'review:swap': {
+        const { room, pid } = this.me(conn);
+        room.swapCharacter(pid);
+        return null;
+      }
+
       case 'turn:reveal': {
         const { room, pid } = this.me(conn);
         room.reveal(pid);

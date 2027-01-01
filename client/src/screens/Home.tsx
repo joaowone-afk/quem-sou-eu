@@ -114,6 +114,7 @@ export function Home() {
           <ol className="mt-2 list-decimal space-y-1 pl-5">
             <li>Uma pessoa cria a sala e compartilha o link ou QR Code.</li>
             <li>Cada um recebe um personagem secreto. Todos colocam o celular na testa por 10 segundos e leem o personagem dos outros. 🔔 Ao ouvir o sininho, pode olhar o celular.</li>
+            <li>Se o grupo achar que você não conhece quem está na sua testa, toque em TROCAR MEU PERSONAGEM e mostre o novo na testa.</li>
             <li>Na sua vez, faça UMA pergunta de SIM ou NÃO em voz alta, os amigos respondem e você marca a resposta. A vez passa para o próximo.</li>
             <li>Na sua 1ª vez, toque em REVELAR com o celular na testa para os amigos relembrarem seu personagem. Da 2ª rodada em diante a vez já começa na pergunta — use CONFERIR se alguém esqueceu. Toque em ACERTEI! quando descobrir quem é.</li>
           </ol>

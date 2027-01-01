@@ -6,6 +6,7 @@ import { Home } from './screens/Home';
 import { Lobby } from './screens/Lobby';
 import { Prepare, Showcase } from './screens/Intro';
 import { Turn } from './screens/Turn';
+import { Review } from './screens/Review';
 import { Finished } from './screens/Finished';
 import { ConnectionBanner, Toasts } from './components/TopBar';
 import { Confetti } from './components/Confetti';
@@ -52,6 +53,8 @@ function Screens() {
       return <Prepare />;
     case 'showcase':
       return <Showcase />;
+    case 'review':
+      return <Review />;
     case 'turn':
       return <Turn />;
     case 'finished':
@@ -93,7 +96,11 @@ function GameEffects() {
     }
     if (state.phase === 'finished' && p.phase !== 'finished') setTimeout(() => sfx.victory(), 600);
     else if (state.turn && p.turn && state.turn.playerId !== p.turn.playerId) setTimeout(() => sfx.transition(), 700);
-    else if (state.phase === 'turn' && p.phase === 'showcase') {
+    else if (state.phase === 'turn' && p.phase === 'review') setTimeout(() => sfx.transition(), 300);
+    else if (
+      (state.phase === 'review' && p.phase === 'showcase') ||
+      (p.swap?.playerId === state.youId && p.swap.stage === 'reveal' && !state.swap)
+    ) {
       // fim da apresentação: sininho — todos podem tirar o celular da testa
       sfx.bell();
       setLookUp(Date.now());
