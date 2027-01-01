@@ -1,68 +1,57 @@
-// Dois navegadores numa sala real + uma partida contra o computador.
-// Rode antes: npm run dev      Depois: npm run test:e2e
+// Abre o arquivo único direto do disco, sem rede. Rode antes: npm run build
 import { mkdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 
 const { chromium, devices } = createRequire(import.meta.url)('playwright');
-const BASE = process.env.E2E_BASE ?? 'http://127.0.0.1:8787';
+const FILE = new URL('../olho-no-olho.html', import.meta.url).href;
 mkdirSync('e2e-output', { recursive: true });
 
 const browser = await chromium.launch();
 const errors = [];
-const player = async () => {
-  const ctx = await browser.newContext({ ...devices['Pixel 7'] });
+try {
+  const ctx = await browser.newContext({ ...devices['Pixel 7'], offline: true });
   const page = await ctx.newPage();
   page.on('pageerror', (e) => errors.push(e.message));
-  return page;
-};
-const ask = async (page, id) => {
-  await page.getByRole('button', { name: 'Perguntar' }).click();
-  await page.locator(`[data-question="${id}"]`).click();
-};
+  const click = (name) => page.getByRole('button', { name }).click();
+  const ask = async (id) => { await click('Perguntar'); await page.locator(`[data-question="${id}"]`).click(); };
+  const lowered = () => page.locator('[data-card][aria-pressed="true"]').count();
 
-try {
-  const a = await player();
-  await a.goto(BASE);
-  await a.screenshot({ path: 'e2e-output/inicio.png' });
-  await a.getByRole('button', { name: 'Jogar com um amigo' }).click();
-  const code = (await a.getByTestId('code').textContent()).trim();
+  await page.goto(FILE);
+  await page.screenshot({ path: 'e2e-output/inicio.png' });
+  await click('Dois jogadores, um celular');
+  assert.equal(await page.locator('[data-card]').count(), 0);
+  await click('Sou o Jogador 1');
 
-  const b = await player();
-  await b.goto(`${BASE}/?sala=${code}`);
-  await a.getByText('Sua vez!').waitFor();
-  await b.getByText('Vez de o rival').waitFor();
+  await ask('oculos');
+  await click(/Abaixar/);
+  const mine = await lowered();
+  assert.ok(mine > 0);
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: 'e2e-output/partida.png' });
 
-  await ask(a, 'oculos');
-  await b.getByTestId('log').getByText('Rival: Usa óculos?').waitFor();
-  await b.getByText('Sua vez!').waitFor();
+  await click('Passar o celular');
+  await page.screenshot({ path: 'e2e-output/passe.png' });
+  assert.equal(await page.getByText('Seu personagem secreto').count(), 0);
+  await click('Sou o Jogador 2');
+  assert.equal(await lowered(), 0); // as cartas de cada um ficam separadas
+  await ask('mulher');
+  await click('Passar o celular');
+  await click('Sou o Jogador 1');
+  assert.equal(await lowered(), mine);
 
-  await b.reload();
-  await b.getByText('Sua vez!').waitFor();
+  await click('Dar palpite');
+  await page.locator('[data-card="0"]').click();
+  await click('Confirmar palpite');
+  await page.getByText('O personagem do rival era').waitFor();
+  await click('Jogar de novo');
+  await click('Sou o Jogador 2'); // quem começa alterna
+  assert.equal(await lowered(), 0);
 
-  const c = await player();
-  await c.goto(`${BASE}/?sala=${code}`);
-  await c.getByText('A sala já tem duas pessoas.').waitFor();
-
-  await ask(b, 'mulher');
-  await a.getByText('Sua vez!').waitFor();
-  await a.getByRole('button', { name: /Abaixar/ }).click();
-  assert.ok((await a.locator('[data-card][aria-pressed="true"]').count()) > 0);
-  await a.waitForTimeout(400); // fim da animação das cartas
-  await a.screenshot({ path: 'e2e-output/partida.png' });
-
-  await a.getByRole('button', { name: 'Dar palpite' }).click();
-  await a.locator('[data-card="0"]').click();
-  await a.getByRole('button', { name: 'Confirmar palpite' }).click();
-  await a.getByRole('button', { name: 'Jogar de novo' }).click();
-  await b.getByRole('button', { name: /aceitar/ }).click();
-  await b.getByText('Sua vez!').waitFor();
-
-  const s = await player();
-  await s.goto(BASE);
-  await s.getByRole('button', { name: 'Difícil' }).click();
-  await ask(s, 'mulher');
-  await s.getByTestId('log').getByText(/Rival:/).waitFor();
+  await page.goto(FILE);
+  await click('Difícil');
+  await ask('mulher');
+  await page.getByTestId('log').getByText(/Computador:/).waitFor();
 
   assert.deepEqual(errors, []);
   console.log('e2e ok');

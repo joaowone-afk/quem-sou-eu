@@ -5,7 +5,7 @@ import { Board } from './Board';
 
 export function Solo({ level }: { level: Level }) {
   const [state, setState] = useState(() => newRound());
-  const [id] = useState(() => `solo${Date.now()}`);
+  const [down, setDown] = useState<number[]>([]);
 
   useEffect(() => {
     if (state.winner !== null || state.turn !== 1) return;
@@ -13,12 +13,14 @@ export function Solo({ level }: { level: Level }) {
     return () => clearTimeout(timer);
   }, [state, level]);
 
-  const act = (a: Action) =>
+  const act = (a: Action) => {
+    if (a.type === 'rematch') setDown([]);
     setState((s) => {
       const next = apply(s, 0, a) ?? s;
       // O computador sempre aceita a revanche.
       return a.type === 'rematch' ? (apply(next, 1, a) ?? next) : next;
     });
+  };
 
-  return <Board key={state.round} view={viewFor(state, 0)} act={act} rival="Computador" storageKey={id} />;
+  return <Board key={state.round} view={viewFor(state, 0)} act={act} rival="Computador" down={down} setDown={setDown} />;
 }

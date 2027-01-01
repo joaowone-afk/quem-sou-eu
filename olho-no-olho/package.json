@@ -3,23 +3,22 @@
   "private": true,
   "version": "1.0.0",
   "type": "module",
-  "description": "OLHO NO OLHO — jogo de dedução para dois (Cloudflare Workers + Durable Objects)",
+  "description": "OLHO NO OLHO — jogo de dedução para dois, offline no mesmo celular",
   "scripts": {
-    "dev": "npm run build && wrangler dev --ip 0.0.0.0 --port 8787",
-    "dev:client": "vite",
-    "build": "vite build",
-    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.worker.json",
+    "dev": "vite",
+    "build": "vite build && node scripts/single-file.mjs",
+    "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:e2e": "node scripts/e2e.mjs",
-    "deploy": "vite build && wrangler deploy"
+    "test:e2e": "node scripts/e2e.mjs"
   },
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "dependencies": {
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "^5.20261223.1",
     "@tailwindcss/vite": "^4.3.5",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
@@ -27,7 +26,6 @@
     "tailwindcss": "^4.3.5",
     "typescript": "^7.1.2",
     "vite": "^8.4.6",
-    "vitest": "^5.1.2",
-    "wrangler": "^4.177.0"
+    "vitest": "^5.1.2"
   }
 }

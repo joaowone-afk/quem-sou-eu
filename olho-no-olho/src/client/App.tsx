@@ -1,32 +1,15 @@
-import { useState, type FormEvent } from 'react';
+import { useState } from 'react';
 import type { Level } from '../shared/bot';
 import { CHARACTERS } from '../shared/characters';
 import { Face } from './Face';
-import { Online } from './Online';
+import { Local } from './Local';
 import { Solo } from './Solo';
 
-const roomFromUrl = () => new URLSearchParams(location.search).get('sala')?.toUpperCase() ?? null;
-
 export function App() {
-  const [room, setRoom] = useState(roomFromUrl);
-  const [solo, setSolo] = useState<Level | null>(null);
-  const [code, setCode] = useState('');
-  const [error, setError] = useState('');
+  const [mode, setMode] = useState<'dois' | Level | null>(null);
 
-  const enter = (c: string) => { history.replaceState(null, '', `/?sala=${c}`); setRoom(c); };
-  const create = async () => {
-    try {
-      const res = await fetch('/api/rooms', { method: 'POST' });
-      if (!res.ok) throw new Error();
-      enter(((await res.json()) as { code: string }).code);
-    } catch {
-      setError('Não foi possível criar a sala. Tente de novo.');
-    }
-  };
-  const join = (e: FormEvent) => { e.preventDefault(); if (code.length === 5) enter(code); };
-
-  if (room) return <Online code={room} />;
-  if (solo) return <Solo level={solo} />;
+  if (mode === 'dois') return <Local />;
+  if (mode) return <Solo level={mode} />;
 
   return (
     <main className="mx-auto max-w-sm p-6 text-center">
@@ -36,24 +19,12 @@ export function App() {
         {[2, 6, 9, 13].map((i) => <div key={i} className="rounded-lg bg-amber-100"><Face c={CHARACTERS[i]} /></div>)}
       </div>
 
-      <button className="btn btn-main w-full" onClick={create}>Jogar com um amigo</button>
-      <form onSubmit={join} className="mt-2 flex gap-2">
-        <input
-          aria-label="Código da sala"
-          className="min-w-0 flex-1 rounded-xl bg-white px-3 text-center font-bold tracking-widest text-slate-900 uppercase"
-          placeholder="CÓDIGO"
-          maxLength={5}
-          value={code}
-          onChange={(e) => setCode(e.target.value.toUpperCase().trim())}
-        />
-        <button className="btn" disabled={code.length !== 5}>Entrar</button>
-      </form>
+      <button className="btn btn-main w-full" onClick={() => setMode('dois')}>Dois jogadores, um celular</button>
       <p className="mt-5 mb-2 text-sm opacity-70">Contra o computador</p>
       <div className="flex gap-2">
-        <button className="btn flex-1" onClick={() => setSolo('facil')}>Fácil</button>
-        <button className="btn flex-1" onClick={() => setSolo('dificil')}>Difícil</button>
+        <button className="btn flex-1" onClick={() => setMode('facil')}>Fácil</button>
+        <button className="btn flex-1" onClick={() => setMode('dificil')}>Difícil</button>
       </div>
-      {error && <p role="alert" className="mt-3 text-rose-300">{error}</p>}
     </main>
   );
 }
