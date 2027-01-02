@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Dupla em Apuros</title>
+<meta name="claude:search" content="Dupla em Apuros é uma coletânea de mais de 50 minigames cooperativos para duas pessoas no mesmo celular. Há jogos de conversa, memória, sincronia, correria, ação com os dedos, lógica e palavras. As vidas são compartilhadas na maratona, e dá para treinar cada jogo separado.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="game">
+  <section class="zone" id="z0"></section>
+  <div id="mid"><span id="lives"></span><div id="timer"><i></i></div><span id="score"></span><button id="skip">⏭ Pular</button><button id="quit" aria-label="Sair para o menu">✕</button></div>
+  <section class="zone" id="z1"></section>
+</main>
+<canvas id="c"></canvas>
+<div class="overlay" id="menu">
+  <h1>DUPLA<em>EM APUROS</em></h1>
+  <p id="count"></p>
+  <p>Um celular deitado na mesa, uma pessoa de cada lado. As 3 vidas são da dupla.</p>
+  <button class="go" id="start">COMEÇAR A MARATONA</button>
+  <p id="best"></p>
+  <p>Ou escolham um minigame para treinar:</p>
+  <div id="list"></div>
+</div>
+<div class="overlay" id="end" hidden>
+  <h1 id="endTitle"></h1>
+  <p id="endText"></p>
+  <button class="go" id="again">DE NOVO</button>
+  <button class="alt" id="back">Menu</button>
+</div>
+<script src="core.js"></script>
+<script src="conversa.js"></script>
+<script src="memoria.js"></script>
+<script src="sincronia.js"></script>
+<script src="correria.js"></script>
+<script src="acao.js"></script>
+<script src="logica.js"></script>
+<script src="palavras.js"></script>
+<script src="main.js"></script>
+</body>
+</html>
