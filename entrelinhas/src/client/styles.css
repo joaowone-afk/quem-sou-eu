@@ -164,3 +164,5 @@ dialog { border: 0; padding: 0; color: inherit; max-width: none; max-height: non
 @media (max-height: 700px) and (max-width: 699px) { .grid { width: min(100%, 330px); } .grid.n4 { width: min(100%, 250px); } .clue blockquote { font-size: 25px; } .turn { gap: 10px; } }
 .calm *, .calm *::before, .calm *::after { animation: none !important; transition: none !important; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+.add-ai { display: grid; gap: 10px; justify-items: start; } .add-ai small { color: var(--ink2); line-height: 1.3; }

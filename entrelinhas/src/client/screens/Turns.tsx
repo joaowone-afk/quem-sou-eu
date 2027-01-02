@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { CLUE_MAX } from '../../engine/game';
+import { CLUE_MAX, nextPerson } from '../../engine/game';
 import type { Action, Match, Player } from '../../engine/types';
 import { AiError, aiClue } from '../lib/ai';
 import { cardSrc } from '../lib/look';
 import { play } from '../lib/sound';
 import { CardGrid, CardViewer } from '../components/Cards';
-import { Button, Clue, Sheet } from '../components/ui';
+import { Avatar, Button, Clue, Sheet } from '../components/ui';
 import { clueBy } from './Game';
 
 interface Turn { match: Match; player: Player; dispatch: (a: Action) => void }
@@ -63,29 +63,58 @@ export function Vote({ match, player, dispatch }: Turn) {
   );
 }
 
-export function AiTurn({ match, dispatch, code }: { match: Match; dispatch: (a: Action) => void; code: string }) {
+export function AiTurn({ match, player, dispatch, code }: { match: Match; player?: Player; dispatch: (a: Action) => void; code: string }) {
   const [error, setError] = useState<AiError | null>(null), [tries, setTries] = useState(0);
   const latest = useRef(match); latest.current = match;
   useEffect(() => {
     const stop = new AbortController();
     setError(null);
-    aiClue(latest.current, code, stop.signal).then(
-      (r) => { if (!stop.signal.aborted) { play('confirm'); dispatch({ type: 'aiClue', ...r }); } },
+    aiClue(latest.current, player?.hand ?? latest.current.aiHand, code, stop.signal).then(
+      (r) => { if (!stop.signal.aborted) { play('confirm'); dispatch(player ? { type: 'clue', playerId: player.id, card: r.card, clue: r.clue, ai: { style: r.style, reading: r.reading } } : { type: 'aiClue', ...r }); } },
       (e) => { if (!stop.signal.aborted) setError(e instanceof AiError ? e : new AiError('ai_error', 'Algo deu errado ao criar a pista.')); });
     return () => stop.abort();
   }, [tries, code]);
-  const next = match.players[match.nextNarrator];
+  const next = nextPerson(match);
   return (
     <section className="oracle" aria-live="polite">
       <div className={error ? 'fan still' : 'fan'}>{[0, 1, 2, 3, 4, 5].map((i) => <img key={i} src="./art/back.webp" alt="" />)}</div>
       {error ? <>
-        <h1>{error.code === 'not_configured' ? 'O Narrador IA precisa ser configurado' : 'A pista não veio'}</h1>
+        <h1>{error.code === 'not_configured' ? 'A IA precisa ser configurada' : 'A pista não veio'}</h1>
         <p>{error.message}</p>
         {error.code !== 'not_granted' && <Button onClick={() => setTries((t) => t + 1)}>Tentar de novo</Button>}
         <Button kind="soft" onClick={() => dispatch({ type: 'aiToHuman' })}>{next.name} narra esta rodada</Button>
       </> : <>
-        <h1>O Narrador IA está olhando as cartas</h1>
-        <p>Ele escolhe uma ilustração em segredo e procura as palavras certas. Pode levar até um minuto.</p>
+        <h1>{player ? player.name : 'O Narrador IA'} está olhando as cartas</h1>
+        <p>A IA escolhe uma ilustração em segredo e procura as palavras certas. Pode levar até um minuto.</p>
+      </>}
+    </section>
+  );
+}
+
+/** Vez de um jogador IA escolher carta ou votar. A escolha nunca é mostrada antes da revelação. */
+export function AiMove({ match, player, dispatch, think }: Turn & { think: (id: string, again?: boolean) => Promise<string> }) {
+  const [error, setError] = useState<AiError | null>(null), [tries, setTries] = useState(0);
+  const voting = match.phase === 'vote';
+  const act = (card: string) => { play('confirm'); dispatch({ type: voting ? 'vote' : 'pick', playerId: player.id, card }); };
+  useEffect(() => {
+    let live = true;
+    setError(null);
+    // Uma pausa curta para dar tempo de ler de quem é a vez quando a resposta já chegou.
+    Promise.all([think(player.id, tries > 0), new Promise((ok) => setTimeout(ok, 1100))]).then(([c]) => { if (live) act(c); }, (e) => { if (live) setError(e instanceof AiError ? e : new AiError('ai_error', 'Algo deu errado.')); });
+    return () => { live = false; };
+  }, [tries]);
+  const draw = () => { const cards = voting ? match.round.table.filter((c) => c !== match.round.picks[player.id]) : player.hand; act(cards[crypto.getRandomValues(new Uint32Array(1))[0] % cards.length]); };
+  return (
+    <section className="oracle" aria-live="polite">
+      <Avatar p={player} size={112} />
+      {error ? <>
+        <h1>{player.name} não conseguiu {voting ? 'votar' : 'escolher'}</h1>
+        <p>{error.message}</p>
+        {error.code !== 'not_granted' && <Button onClick={() => setTries((t) => t + 1)}>Tentar de novo</Button>}
+        <Button kind="soft" onClick={draw}>Sortear {voting ? 'um voto' : 'uma carta'}</Button>
+      </> : <>
+        <h1>{player.name} está {voting ? 'decidindo o voto' : 'escolhendo uma carta'}</h1>
+        <p>A escolha fica em segredo até a revelação.</p>
       </>}
     </section>
   );

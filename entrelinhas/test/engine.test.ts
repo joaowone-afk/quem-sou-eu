@@ -162,6 +162,23 @@ describe('regras', () => {
   });
 });
 
+describe('jogadores IA', () => {
+  const mixed = (n: number, bots: number[]) => people(n).map((p, i) => ({ ...p, ai: bots.includes(i) }));
+  it('exige ao menos uma pessoa', () => expect(() => createMatch(mixed(3, [0, 1, 2]), cfg(), 1)).toThrow(RuleError));
+  it('agem depois das pessoas, narram e pontuam', () => {
+    for (const n of COUNTS) {
+      let m = createMatch(mixed(n, [0, 2]), cfg({ rounds: n }), n); const seen: string[] = [];
+      while (m.phase !== 'final') { seen.push(narratorId(m.round)!); m = toVote(m); expect(m.round.queue.map((id) => +!!m.players.find((p) => p.id === id)!.ai)).toEqual([...m.round.queue.map((id) => +!!m.players.find((p) => p.id === id)!.ai)].sort()); m = apply(voteWith(m, 1), { type: 'next' }); }
+      expect(seen).toContain('p1'); expect(m.players[0].score).toBeGreaterThan(0);
+    }
+  });
+  it('se a IA não conseguir narrar, a próxima pessoa assume', () => {
+    const m = apply(createMatch(mixed(4, [0, 1]), cfg(), 1), { type: 'aiToHuman' });
+    expect(narratorId(m.round)).toBe('p3');
+    expect(() => apply(m, { type: 'aiToHuman' })).toThrow(RuleError);
+  });
+});
+
 describe('estatísticas', () => {
   it('refletem o que aconteceu', () => {
     let m = createMatch(people(4), cfg({ rounds: 1 }), 9);

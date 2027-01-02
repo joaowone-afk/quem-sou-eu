@@ -4,7 +4,7 @@ import * as z from 'zod/v4';
 import { HAND_SIZE, isCard } from '../engine/deck';
 import { STYLES } from '../engine/types';
 import { CLUE_MAX } from '../engine/game';
-import { buildPrompt, checkClue, chooseStyle, SYSTEM, type ClueReply, type ClueRequest } from '../engine/prompt';
+import { buildChoice, buildPrompt, checkClue, chooseStyle, SYSTEM, type ChoiceRequest, type ClueReply, type ClueRequest } from '../engine/prompt';
 import type { Env } from './index';
 
 const DEFAULT_MODEL = 'claude-opus-5-6';
@@ -17,6 +17,13 @@ export const clueRequest = z.object({
   recentClues: z.array(z.string().max(CLUE_MAX)).max(12),
   recentStyles: z.array(z.enum(STYLES)).max(12),
 });
+
+export const choiceRequest = z.object({
+  task: z.enum(['pick', 'vote']),
+  clue: z.string().min(1).max(CLUE_MAX),
+  cards: z.array(z.string().refine(isCard)).min(2).max(8).refine((h) => new Set(h).size === h.length),
+});
+const chosen = (n: number) => z.object({ imagem: z.enum(Array.from({ length: n }, (_, i) => String(i + 1))).describe('Número da imagem escolhida') });
 
 const answer = z.object({
   imagem: z.enum(['1', '2', '3', '4', '5', '6']).describe('Número da imagem escolhida'),
@@ -35,25 +42,34 @@ function toBase64(buf: ArrayBuffer) {
   return btoa(s);
 }
 
+const loadImages = (env: Env, origin: string, ids: string[]) => Promise.all(ids.map(async (id) => {
+  const res = await env.ASSETS.fetch(new URL(`/cards/${id}.webp`, origin));
+  if (!res.ok || !res.headers.get('Content-Type')?.startsWith('image/')) throw new AiFailure('ai_error', 'Não foi possível abrir as imagens das cartas.', 500);
+  return toBase64(await res.arrayBuffer());
+}));
+const connect = (env: Env) => new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, baseURL: env.ANTHROPIC_BASE_URL || undefined, maxRetries: 1, timeout: 60_000 });
+
+/** Um jogador IA escolhe uma carta da mão ou vota em uma carta da mesa. */
+export async function createChoice(env: Env, origin: string, req: ChoiceRequest): Promise<{ card: string }> {
+  const images = await loadImages(env, origin, req.cards);
+  const reply = await ask(connect(env), env.ANTHROPIC_MODEL || DEFAULT_MODEL, images, undefined, buildChoice(req), chosen(images.length));
+  if (!reply) throw new AiFailure('ai_error', 'O jogador IA não conseguiu se decidir desta vez.', 502);
+  return { card: req.cards[Number(reply.imagem) - 1] };
+}
+
 /** Envia as seis imagens reais da mão da IA ao modelo de visão e devolve a carta e a pista escolhidas. */
 export async function createClue(env: Env, origin: string, req: ClueRequest): Promise<ClueReply> {
-  const images = await Promise.all(req.hand.map(async (id) => {
-    const res = await env.ASSETS.fetch(new URL(`/cards/${id}.webp`, origin));
-    if (!res.ok || !res.headers.get('Content-Type')?.startsWith('image/')) throw new AiFailure('ai_error', 'Não foi possível abrir as imagens das cartas.', 500);
-    return toBase64(await res.arrayBuffer());
-  }));
-  const style = chooseStyle(req);
-  const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, baseURL: env.ANTHROPIC_BASE_URL || undefined, maxRetries: 1, timeout: 60_000 });
+  const images = await loadImages(env, origin, req.hand), style = chooseStyle(req), client = connect(env);
 
   for (let attempt = 0; attempt < 2; attempt++) {
-    const reply = await ask(client, env.ANTHROPIC_MODEL || DEFAULT_MODEL, images, buildPrompt(req, style));
+    const reply = await ask(client, env.ANTHROPIC_MODEL || DEFAULT_MODEL, images, SYSTEM, buildPrompt(req, style), answer);
     const clue = reply && checkClue(reply.pista, req.recentClues);
     if (reply && clue) return { card: req.hand[Number(reply.imagem) - 1], clue, style, reading: reply.leitura.trim().slice(0, 600) };
   }
   throw new AiFailure('ai_error', 'O Narrador IA não encontrou uma boa pista desta vez.', 502);
 }
 
-async function ask(client: Anthropic, model: string, images: string[], prompt: string) {
+async function ask<T extends z.ZodType>(client: Anthropic, model: string, images: string[], system: string | undefined, prompt: string, schema: T): Promise<z.infer<T> | null> {
   try {
     const msg = await client.beta.messages.parse({
       model,
@@ -61,8 +77,8 @@ async function ask(client: Anthropic, model: string, images: string[], prompt: s
       // Se os filtros de segurança recusarem o pedido, a própria API tenta outro modelo.
       betas: ['server-side-fallback-2026-07-01'],
       fallbacks: 'default',
-      output_config: { effort: 'medium', format: betaZodOutputFormat(answer) },
-      system: SYSTEM,
+      output_config: { effort: 'medium', format: betaZodOutputFormat(schema) },
+      ...(system ? { system } : {}),
       messages: [{
         role: 'user',
         content: [

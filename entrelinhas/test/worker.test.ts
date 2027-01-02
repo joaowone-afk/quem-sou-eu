@@ -61,6 +61,18 @@ describe('Narrador IA no servidor', () => {
     const a = await ask(await mock(() => err(401, 'authentication_error'))); expect(a.status).toBe(503); api.close();
     const b = await ask(await mock(() => err(429, 'rate_limit_error'))); expect(b.status).toBe(429);
   });
+  it('jogador IA escolhe e vota com as imagens reais, sem saber mais do que uma pessoa', async () => {
+    const env = await mock(() => ({ text: { imagem: '2' } }));
+    const go = (body: object) => worker.fetch(new Request('https://jogo.test/api/ai/choose', { method: 'POST', body: JSON.stringify(body) }), { ASSETS, ...env } as never);
+    for (const [task, cards] of [['pick', HAND], ['vote', HAND.slice(0, 2)], ['vote', [...HAND, '002', '003']]] as const) {
+      expect(await (await go({ task, cards, clue: 'Quase lá' })).json()).toEqual({ card: cards[1] });
+      const parts = api.calls.at(-1)!.body.messages[0].content;
+      expect(parts.filter((p: any) => p.type === 'image').map((p: any) => p.source.data)).toEqual(cards.map((id) => readFileSync(`public/cards/${id}.webp`).toString('base64')));
+      expect(parts.at(-1).text).toContain('Quase lá');
+    }
+    expect((await go({ task: 'pick', cards: ['001'], clue: 'x' })).status).toBe(400);
+    expect((await go({ task: 'x', cards: HAND, clue: 'x' })).status).toBe(400);
+  });
   it('recusa pedidos malformados, de outra origem ou acima do limite', async () => {
     const env = await mock(() => ({ text: good }));
     for (const bad of [{ hand: HAND.slice(1) }, { hand: [...HAND.slice(1), '050'] }, { hand: ['../x', ...HAND.slice(1)] }, { style: 'x' }, { players: 2 }]) expect((await ask(env, bad)).status).toBe(400);

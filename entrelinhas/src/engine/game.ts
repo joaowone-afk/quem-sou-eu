@@ -15,6 +15,7 @@ export function createMatch(setup: PlayerSetup[], config: MatchConfig, seed: num
   const names = setup.map((p) => p.name.trim().toLocaleLowerCase('pt-BR'));
   assert(names.every(Boolean), 'Todos os jogadores precisam de um nome.');
   assert(new Set(names).size === names.length, 'Cada jogador precisa de um nome diferente.');
+  assert(setup.some((p) => !p.ai), 'A partida precisa de pelo menos uma pessoa.');
   assert(config.rounds === null || (Number.isInteger(config.rounds) && config.rounds >= 1 && config.rounds <= MAX_ROUNDS), 'Número de rodadas inválido.');
 
   const m: Match = {
@@ -45,13 +46,19 @@ export const ownerOf = (r: Round, card: string): PlayerId | 'ai' =>
   card === r.narratorCard ? (narratorId(r) ?? 'ai') : Object.keys(r.picks).find((p) => r.picks[p] === card)!;
 export const isOver = (m: Match) => m.players.some((p) => p.score >= TRACK) || (m.config.rounds !== null && m.round.number >= m.config.rounds);
 
-/** Participantes da rodada (sem o narrador), começando pelo jogador seguinte a ele. */
+/** Participantes da rodada (sem o narrador), começando pelo jogador seguinte a ele. As IAs agem depois das pessoas. */
 function guessers(m: Match, narrator: Narrator, n: number): PlayerId[] {
   const start = narrator.kind === 'human' ? m.players.findIndex((p) => p.id === narrator.playerId) + 1 : (n - 1) % m.players.length;
-  return m.players.map((_, i) => m.players[(start + i) % m.players.length].id).filter((id) => narrator.kind === 'ai' || id !== narrator.playerId);
+  const order = m.players.map((_, i) => m.players[(start + i) % m.players.length]).filter((p) => narrator.kind === 'ai' || p.id !== narrator.playerId);
+  return [...order.filter((p) => !p.ai), ...order.filter((p) => p.ai)].map((p) => p.id);
 }
 
-function humanNarrator(m: Match): Narrator {
+/** Próxima pessoa na ordem de narração, pulando jogadores IA. */
+export function nextPerson(m: Match): Player {
+  for (let i = 0; ; i++) { const p = m.players[(m.nextNarrator + i) % m.players.length]; if (!p.ai) return p; }
+}
+
+function nextNarrator(m: Match): Narrator {
   const p = m.players[m.nextNarrator];
   m.nextNarrator = (m.nextNarrator + 1) % m.players.length;
   return { kind: 'human', playerId: p.id };
@@ -59,7 +66,7 @@ function humanNarrator(m: Match): Narrator {
 
 function startRound(m: Match, n: number) {
   const ai = isAiRound(m.config, n);
-  const narrator: Narrator = ai ? { kind: 'ai' } : humanNarrator(m);
+  const narrator: Narrator = ai ? { kind: 'ai' } : nextNarrator(m);
   if (ai) refill(m, m.aiHand);
   m.round = { number: n, narrator, clue: null, narratorCard: null, picks: {}, table: [], votes: {}, queue: [], result: null };
   m.phase = ai ? 'ai' : 'narrate';
@@ -89,6 +96,7 @@ export function apply(prev: Match, a: Action): Match {
       r.clue = cleanClue(a.clue);
       take(playerById(m, a.playerId).hand, a.card);
       r.narratorCard = a.card;
+      if (a.ai) r.ai = a.ai;
       r.queue = guessers(m, r.narrator, r.number);
       m.phase = 'choose';
       break;
@@ -104,8 +112,9 @@ export function apply(prev: Match, a: Action): Match {
       break;
     }
     case 'aiToHuman':
-      assert(m.phase === 'ai', 'Esta rodada não é da IA.');
-      r.narrator = humanNarrator(m);
+      assert(m.phase === 'ai' || (m.phase === 'narrate' && r.narrator.kind === 'human' && playerById(m, r.narrator.playerId).ai), 'Esta rodada não é da IA.');
+      m.nextNarrator = m.players.indexOf(nextPerson(m));
+      r.narrator = nextNarrator(m);
       m.phase = 'narrate';
       break;
     case 'pick': {

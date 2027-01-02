@@ -27,7 +27,7 @@ O Narrador IA olha as ilustrações de verdade: as seis imagens da mão dele vã
 3. No site publicado: `npx wrangler secret put ANTHROPIC_API_KEY`
 4. Recomendado em site público: `npx wrangler secret put AI_ACCESS_CODE`. Quem quiser usar a IA precisa digitar esse código em Configurações, e assim desconhecidos não gastam os seus créditos.
 
-O modelo está em `ANTHROPIC_MODEL`, no `wrangler.toml`. O padrão exige retenção de dados de 30 dias na conta da Anthropic. Se um filtro de segurança recusar um pedido, a própria API tenta outro modelo (`fallbacks` em `src/worker/narrator.ts`). Cada endereço IP pode pedir até 12 pistas por minuto.
+O modelo está em `ANTHROPIC_MODEL`, no `wrangler.toml`. O padrão exige retenção de dados de 30 dias na conta da Anthropic. Se um filtro de segurança recusar um pedido, a própria API tenta outro modelo (`fallbacks` em `src/worker/narrator.ts`). Cada endereço IP pode fazer até 60 pedidos à IA por minuto.
 
 ## Publicar (Cloudflare Workers)
 
@@ -64,5 +64,6 @@ npm run build && npm run test:e2e       # partidas inteiras no navegador (precis
 
 - A partida acaba no fim da rodada em que alguém chega à casa 30, ou ao fim do número de rodadas escolhido. Vence quem tem mais pontos, e empate divide a vitória.
 - As rodadas da IA não tiram a vez de narrar de ninguém. A IA tem mão própria de seis cartas e não aparece no placar.
+- Jogadores IA contam como jogadores comuns: têm mão, narram, votam e pontuam. Agem depois das pessoas em cada etapa, e a partida precisa de ao menos uma pessoa.
 - Se a IA falhar, dá para tentar de novo ou passar a rodada ao próximo jogador.
 - No modo local a partida fica salva no navegador do aparelho. Ela é codificada, mas não criptografada: quem abrir as ferramentas de desenvolvedor consegue ver as cartas.

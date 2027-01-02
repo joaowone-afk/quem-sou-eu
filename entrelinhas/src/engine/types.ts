@@ -19,7 +19,7 @@ export interface MatchConfig {
   style: StyleChoice;
 }
 
-export interface PlayerSetup { name: string; avatar: string; color: string }
+export interface PlayerSetup { name: string; avatar: string; color: string; /** Jogador controlado pela IA: tem mão, vota, narra e pontua como os outros. */ ai?: boolean }
 export interface Player extends PlayerSetup { id: PlayerId; hand: CardId[]; score: number }
 
 export type Narrator = { kind: 'human'; playerId: PlayerId } | { kind: 'ai' };
@@ -62,9 +62,9 @@ export interface Match {
 }
 
 export type Action =
-  | { type: 'clue'; playerId: PlayerId; card: CardId; clue: string }
+  | { type: 'clue'; playerId: PlayerId; card: CardId; clue: string; ai?: { style: Style; reading: string } }
   | { type: 'aiClue'; card: CardId; clue: string; style: Style; reading: string }
-  /** A IA falhou ou não está configurada: o próximo jogador assume a rodada. */
+  /** A IA falhou ou não está configurada: a próxima pessoa assume a rodada. */
   | { type: 'aiToHuman' }
   | { type: 'pick'; playerId: PlayerId; card: CardId }
   | { type: 'openVoting' }

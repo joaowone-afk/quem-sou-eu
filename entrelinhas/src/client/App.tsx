@@ -31,7 +31,7 @@ export function App() {
   if (screen === 'settings') return <SettingsScreen value={settings} onChange={setSettings} onBack={home} hasMatch={Boolean(match)} onForget={() => setMatch(null)} />;
   if (screen === 'game' && match) return (
     <Game key={match.id} match={match} dispatch={dispatch} settings={settings} onSettings={setSettings} onExit={home}
-      onAgain={() => start({ players: match.players.map(({ name, avatar, color }) => ({ name, avatar, color })), config: match.config })}
+      onAgain={() => start({ players: match.players.map(({ name, avatar, color, ai }) => ({ name, avatar, color, ai })), config: match.config })}
       onSetup={() => setScreen('setup')} />
   );
   return <Home saved={match && match.phase !== 'final' ? match : null} onNew={() => setScreen('setup')} onResume={() => setScreen('game')} onRules={() => setScreen('rules')} onSettings={() => setScreen('settings')} />;

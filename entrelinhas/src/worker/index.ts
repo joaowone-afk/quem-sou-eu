@@ -1,4 +1,4 @@
-import { clueRequest, createClue, AiFailure } from './narrator';
+import { AiFailure, choiceRequest, clueRequest, createChoice, createClue } from './narrator';
 
 export interface Env {
   ASSETS: Fetcher;
@@ -23,12 +23,13 @@ export default {
     if (url.pathname === '/api/ai/status' && req.method === 'GET')
       return json({ configured: Boolean(env.ANTHROPIC_API_KEY), needsCode: Boolean(env.AI_ACCESS_CODE) });
 
-    if (url.pathname === '/api/ai/clue' && req.method === 'POST') {
+    const choosing = url.pathname === '/api/ai/choose';
+    if ((choosing || url.pathname === '/api/ai/clue') && req.method === 'POST') {
       if (!env.ANTHROPIC_API_KEY) return fail('not_configured', 'O Narrador IA ainda não foi configurado neste servidor.', 503);
       const origin = req.headers.get('Origin');
       if (origin && origin !== url.origin) return fail('forbidden', 'Origem não permitida.', 403);
       if (env.AI_LIMIT && !(await env.AI_LIMIT.limit({ key: req.headers.get('CF-Connecting-IP') ?? 'local' })).success)
-        return fail('rate_limited', 'Muitas pistas em pouco tempo. Espere um minuto e tente de novo.', 429);
+        return fail('rate_limited', 'Muitos pedidos à IA em pouco tempo. Espere um minuto e tente de novo.', 429);
       if (env.AI_ACCESS_CODE && !(await sameText(decode(req.headers.get('X-Codigo-IA')), env.AI_ACCESS_CODE)))
         return fail('bad_code', 'Código de acesso da IA ausente ou incorreto. Informe-o em Configurações.', 401);
 
@@ -36,11 +37,12 @@ export default {
       if (body.length > 8000) return fail('invalid', 'Pedido grande demais.', 413);
       let raw: unknown;
       try { raw = JSON.parse(body); } catch { return fail('invalid', 'Pedido inválido.', 400); }
-      const parsed = clueRequest.safeParse(raw);
-      if (!parsed.success) return fail('invalid', 'Pedido inválido.', 400);
+      const clue = choosing ? null : clueRequest.safeParse(raw), choice = choosing ? choiceRequest.safeParse(raw) : null;
 
       try {
-        return json(await createClue(env, url.origin, parsed.data));
+        if (clue?.success) return json(await createClue(env, url.origin, clue.data));
+        if (choice?.success) return json(await createChoice(env, url.origin, choice.data));
+        return fail('invalid', 'Pedido inválido.', 400);
       } catch (e) {
         if (e instanceof AiFailure) return fail(e.code, e.message, e.status);
         console.error('Falha inesperada no narrador IA', e instanceof Error ? e.name : typeof e);

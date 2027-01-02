@@ -10,11 +10,12 @@ let pw; try { pw = require('playwright'); } catch { pw = require(execSync('npm r
 const OUT = 'e2e-output'; mkdirSync(OUT, { recursive: true });
 const ok = (v, msg) => { if (!v) throw new Error(msg); };
 const real = new Set(readdirSync('public/cards').map((f) => createHash('sha1').update(readFileSync(`public/cards/${f}`)).digest('hex')));
-let fakes = 0;
+let fakes = 0, moves = 0;
 const failed = new Set(); // a primeira pista das partidas com 4 e 6 jogadores falha de propósito
 const api = await mockApi(({ body }) => {
   const imgs = body.messages[0].content.filter((p) => p.type === 'image');
-  ok(imgs.length === 6 && imgs.every((i) => real.has(createHash('sha1').update(Buffer.from(i.source.data, 'base64')).digest('hex'))), 'a IA não recebeu as imagens reais');
+  ok(imgs.length >= 2 && imgs.every((i) => real.has(createHash('sha1').update(Buffer.from(i.source.data, 'base64')).digest('hex'))), 'a IA não recebeu as imagens reais');
+  if (/jogador de ENTRELINHAS/.test(body.messages[0].content.at(-1).text)) return { text: { imagem: String(1 + (++moves % imgs.length)) } };
   const n = body.messages[0].content.at(-1).text.match(/Há (\d) jog/)[1];
   if ('46'.includes(n) && !failed.has(n)) { failed.add(n); return { status: 400, json: { type: 'error', error: { type: 'invalid_request_error', message: 'x' } } }; }
   fakes++; return { text: { imagem: String((fakes % 6) + 1), leitura: 'Resposta simulada de teste.', pista: `Pista simulada de teste ${fakes}` } };
@@ -30,15 +31,16 @@ const browser = await pw.chromium.launch();
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 }, SMALL = { ...PHONE, viewport: { width: 320, height: 568 } }, TABLET = { ...PHONE, viewport: { width: 820, height: 1180 } }, DESK = { viewport: { width: 1280, height: 800 } };
 const NAMES = ['Ana', 'Bento', 'Clara', 'Davi', 'Elis', 'Fábio', 'Gabi', 'Heitor'];
 
-async function game({ n, mode = 'Narrador humano', rounds, base, view, shots, calm = true, ai = false, code, hiccup, claude }) {
-  const ctx = await browser.newContext(view), pg = await ctx.newPage(), errors = [], log = { n, mode, turns: 0 };
+async function game({ n, mode = 'Narrador humano', rounds, base, view, shots, calm = true, ai = false, code, hiccup, claude, bots = 0 }) {
+  const ctx = await browser.newContext(view), pg = await ctx.newPage(), errors = [], log = { n, mode, turns: 0 }; let who = 'eu';
   pg.setDefaultTimeout(6000);
   let asked = 0; // imita o Claude que o claude.ai oferece à página
   if (claude) {
     await pg.exposeFunction('__pergunta', (prompt, hashes, max) => {
-      ok(max < 6 ? hashes.length === max : hashes.length === 6 && hashes.every((h) => real.has(h)), 'o Claude não recebeu as imagens reais');
+      ok(max < 6 ? hashes.length === max : hashes.length >= 2 && hashes.every((h) => real.has(h)), 'o Claude não recebeu as imagens reais');
       ok(prompt.includes('ENTRELINHAS') && prompt.includes('JSON'), 'instruções incompletas');
       if (hiccup && ++asked === 1) return null;
+      if (/jogador de ENTRELINHAS/.test(prompt)) return { imagem: 1 + (++asked % hashes.length) };
       return { imagem: (++asked % 6) + 1, leitura: 'Resposta simulada de teste.', pista: `Pista simulada de teste ${asked}` };
     });
     await pg.addInitScript((max) => {
@@ -61,14 +63,16 @@ async function game({ n, mode = 'Narrador humano', rounds, base, view, shots, ca
   for (let i = 4; i < n; i++) await btn('Aumentar jogadores').click();
   for (let i = 4; i > n; i--) await btn('Diminuir jogadores').click();
   await btn('Continuar').click(); ok(await pg.getByRole('alert').isVisible(), 'aceitou nome vazio');
-  for (let i = 0; i < n; i++) await pg.getByLabel(`Nome do jogador ${i + 1}`).fill(NAMES[i]);
+  for (let i = 0; i < bots; i++) await btn('Adicionar jogador IA').click();
+  ok(await pg.locator('.people li').count() === n, 'número de jogadores mudou');
+  for (let i = 0; i < n - bots; i++) await pg.getByLabel(`Nome do jogador ${i + 1}`).fill(NAMES[i]);
   await shot('04-jogadores'); await fits('jogadores');
   if (shots) { await btn('Avatar e cor de Ana').click(); await shot('05-avatar'); await btn('Pronto').click(); }
   await btn('Continuar').click();
   await opt(mode);
   if (mode === 'Escolher rodadas' && ai) await opt('1');
   if (mode !== 'Narrador humano' && !ai) {
-    ok(await pg.getByText('O Narrador IA precisa ser configurado').isVisible(), 'sem aviso de IA não configurada');
+    ok(await pg.getByText('A IA precisa ser configurada').isVisible(), 'sem aviso de IA não configurada');
     ok(await btn('Iniciar partida').isDisabled(), 'deixou iniciar sem IA'); await shot('06-ia-nao-configurada');
     await btn('Usar narrador humano').click();
   }
@@ -78,11 +82,14 @@ async function game({ n, mode = 'Narrador humano', rounds, base, view, shots, ca
   for (let guard = 0; guard < 2000; guard++) {
     const h = pg.locator('h1, .hint, .dock button').first(); await h.waitFor();
     if (await pg.locator('.final').count()) break;
-    if (await pg.locator('.pass').count()) {
+    if (await pg.locator('.pass, #pista').count() || await pg.getByText(/combina com a pista\?|inspirou a pista\?/).count()) { const pass = await pg.locator('.pass').count(); ok(pass || n - bots === 1, 'pulou a tela de privacidade');
+     if (!pass) log.turns++;
+     else {
       ok(await pg.locator('.pass ~ *, .grid').count() === 0, 'cartas visíveis na tela de privacidade');
-      const who = (await pg.locator('.pass .btn').innerText()).replace('Sou ', ''); log.turns++;
+      who = (await pg.locator('.pass .btn').innerText()).replace('Sou ', ''); log.turns++;
       if (log.turns === 1) { await shot('08-passe'); await pg.reload(); await btn('Continuar partida').click().catch(() => pg.getByRole('button', { name: /Continuar partida/ }).click()); ok(await pg.locator('.pass').count() || await pg.locator('.pass').waitFor().then(() => 1), 'retomou sem tela de privacidade'); }
       await pg.locator('.pass .btn').click();
+     }
       const narr = await pg.locator('#pista').count(), vote = await pg.getByText('inspirou a pista?').count(), cards = pg.locator('.grid .card');
       await cards.first().waitFor(); const total = await cards.count(); let pick = Math.floor(Math.random() * total);
       if (!vote) ok(total === 6, `mão com ${total} cartas`);
@@ -106,17 +113,18 @@ async function game({ n, mode = 'Narrador humano', rounds, base, view, shots, ca
     else if (await btn('Revelar').count()) { await btn('Revelar').click(); if (!log.res) { log.res = 1; await pg.waitForTimeout(calm ? 0 : 1200); await shot('13-resultado'); await fits('resultado'); } await btn('Ver os pontos').click();
       if (shots) { await pg.waitForTimeout(calm ? 0 : 3200); await shot('14-pontos'); } await fits('pontos'); log.rounds = (log.rounds ?? 0) + 1; await pg.locator('.points-stage .dock .btn').click(); }
     else if (await pg.locator('.oracle').count()) { if (!log.ai) { log.ai = 1; await shot('15-ia'); }
-      await pg.locator('.pass').or(pg.getByText('A pista não veio')).first().waitFor();
-      if (await pg.getByText('A pista não veio').count()) { log.recovered = 1; await shot('16-ia-erro'); await btn(hiccup === 'human' ? / narra esta rodada/ : 'Tentar de novo').click(); await pg.locator('.pass').waitFor(); } }
+      await pg.locator('.pass, #pista, .grid, .points-stage, .final').or(pg.getByText('A pista não veio')).or(pg.getByText(/não conseguiu/)).or(btn('Revelar')).first().waitFor();
+      if (await pg.getByText(/não conseguiu/).count()) { log.recovered = 1; await shot('19-jogador-ia-erro'); await btn(hiccup === 'human' ? /^Sortear/ : 'Tentar de novo').click(); await pg.getByText(/não conseguiu/).waitFor({ state: 'detached' }); }
+      if (await pg.getByText('A pista não veio').count()) { log.recovered = 1; await shot('16-ia-erro'); await btn(hiccup === 'human' ? / narra esta rodada/ : 'Tentar de novo').click(); await pg.getByText('A pista não veio').waitFor({ state: 'detached' }); } }
   }
   await shot('17-final'); await fits('final');
   const scores = await pg.locator('.rank strong').allInnerTexts(); ok(scores.length === n, 'classificação incompleta');
   ok(rounds ? log.rounds <= rounds : Number(scores[0]) >= 30, `fim errado: ${scores}`);
   if (shots) await pg.screenshot({ path: `${OUT}/${shots}-18-final-inteira.png`, fullPage: true });
-  await btn('Jogar Novamente').click(); await pg.locator('.pass, .oracle').first().waitFor();
+  await btn('Jogar Novamente').click(); await pg.locator('.pass, .oracle, #pista').first().waitFor();
   ok(!errors.length, errors.join('\n')); await ctx.close();
   ok(!hiccup || log.recovered, 'a falha da IA não apareceu');
-  return `${n} jogadores, ${mode}${ai ? ' (IA simulada)' : ''}: ${log.rounds} rodadas, ${log.turns} vezes, placar ${scores.join('/')}`;
+  return `${n} jogadores, ${mode}${bots ? `, ${bots} jogadores IA` : ''}${ai ? ' (IA simulada)' : ''}: ${log.rounds} rodadas, ${log.turns} vezes, placar ${scores.join('/')}`;
 }
 
 let code = 0;
@@ -131,6 +139,7 @@ try {
     { n: 3, ...ai, view: PHONE, mode: 'Narrador IA', rounds: 2, shots: 'ia' }, { n: 8, ...ai, view: SMALL, mode: 'Alternar', rounds: 2, shots: 'ia-oito' }, { n: 5, ...ai, view: PHONE, mode: 'Escolher rodadas', rounds: 2 },
     { n: 4, ...ai, view: PHONE, mode: 'Narrador IA', rounds: 1, shots: 'erro', hiccup: 'retry' }, { n: 6, ...ai, view: PHONE, mode: 'Narrador IA', rounds: 1, hiccup: 'human' },
     { n: 3, base: plain, ai: true, claude: 6, view: PHONE, mode: 'Narrador IA', rounds: 2, shots: 'claude' }, { n: 5, base: plain, ai: true, claude: 2, view: PHONE, mode: 'Alternar', rounds: 2, hiccup: 'retry' },
+    { n: 4, bots: 2, base: plain, ai: true, claude: 6, view: PHONE, rounds: 4, shots: 'bots' }, { n: 3, bots: 2, base: plain, ai: true, claude: 6, view: SMALL, rounds: 3, hiccup: 'human' }, { n: 5, bots: 3, ...ai, view: PHONE, mode: 'Alternar', rounds: 3 },
   ];
   const only = process.argv.slice(2), queue = jobs.filter((j) => !only.length || only.includes(j.shots ?? ''));
   await Promise.all(Array.from({ length: 5 }, async () => { for (let j; (j = queue.shift()); ) { try { console.log('ok  ', await game(j)); } catch (e) { code = 1; console.log('FALHA', j.n, j.mode ?? '', j.shots ?? '', e.message.split('\n').slice(0, 6).join(' | ')); } } }));

@@ -19,6 +19,8 @@ export const RulesText = () => (
     </dl>
     <h3>Quando a IA narra</h3>
     <p>Ela olha as ilustrações da própria mão, escolhe uma em segredo e cria a pista. Todos os jogadores escolhem cartas e votam. A pontuação é a mesma, mas a IA não ganha pontos nem anda no tabuleiro.</p>
+    <h3>Jogadores IA</h3>
+    <p>Na tela de jogadores dá para pôr a IA na disputa. Ela recebe seis cartas, escolhe, vota, narra na vez dela e soma pontos como todo mundo. Só vê a pista e as cartas que uma pessoa no lugar dela veria.</p>
     <h3>Fim da partida</h3>
     <p>Quando alguém chega à casa 30, a rodada termina normalmente e vence quem tiver mais pontos. Se vocês escolheram um número de rodadas, a partida também acaba ao fim da última. Empate divide a vitória.</p>
     <h3>Para narrar bem</h3>

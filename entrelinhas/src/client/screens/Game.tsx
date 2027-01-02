@@ -1,6 +1,7 @@
-import { useEffect, useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { narratorId, playerById } from '../../engine/game';
 import type { Action, Match } from '../../engine/types';
+import { aiChoice } from '../lib/ai';
 import { cardSrc } from '../lib/look';
 import type { Settings } from '../lib/storage';
 import { play } from '../lib/sound';
@@ -9,7 +10,7 @@ import { CardGrid, CardViewer } from '../components/Cards';
 import { Avatar, Button, Clue, IconButton, Sheet } from '../components/ui';
 import { RulesText } from './Rules';
 import { Toggle } from './Settings';
-import { AiTurn, Choose, Narrate, Vote } from './Turns';
+import { AiMove, AiTurn, Choose, Narrate, Vote } from './Turns';
 import { Final, Result } from './Result';
 
 interface Props { match: Match; dispatch: (a: Action) => void; settings: Settings; onSettings: (s: Settings) => void; onExit: () => void; onAgain: () => void; onSetup: () => void }
@@ -25,10 +26,26 @@ export function Game({ match: m, dispatch, settings, onSettings, onExit, onAgain
   useEffect(() => { scrollTo(0, 0); }, [key, openFor]);
   useEffect(() => { if (m.phase === 'narrate' || m.phase === 'ai') m.players.forEach((p) => p.hand.forEach((c) => { new Image().src = cardSrc(c); })); }, [m.round.number]);
 
+  // Os jogadores IA pensam em segundo plano, todos ao mesmo tempo, enquanto as pessoas jogam.
+  const thinking = useRef(new Map<string, Promise<string>>()), stop = useRef(new AbortController());
+  useEffect(() => { if (stop.current.signal.aborted) stop.current = new AbortController(); return () => stop.current.abort(); }, []);
+  const think = (id: string, again = false) => {
+    const k = `${m.round.number}-${m.phase}-${id}`;
+    if (again || !thinking.current.has(k)) {
+      const r = m.round, voting = m.phase === 'vote';
+      const job = aiChoice({ task: voting ? 'vote' : 'pick', clue: r.clue!, cards: voting ? r.table.filter((c) => c !== r.picks[id]) : playerById(m, id).hand }, settings.aiCode, stop.current.signal);
+      job.catch(() => {}); // o erro aparece quando chegar a vez deste jogador
+      thinking.current.set(k, job);
+    }
+    return thinking.current.get(k)!;
+  };
+  useEffect(() => { if (m.phase === 'choose' || m.phase === 'vote') m.round.queue.forEach((id) => { if (playerById(m, id).ai) void think(id); }); }, [m.round.number, m.phase]);
+
   if (m.phase === 'final') return <Final match={m} onAgain={onAgain} onSetup={onSetup} onExit={onExit} calm={settings.calm} />;
 
-  const locked = turn !== null && openFor !== key;
   const player = turn ? playerById(m, turn) : null;
+  const alone = m.players.filter((p) => !p.ai).length === 1; // uma pessoa só não precisa passar o aparelho
+  const locked = player !== null && !player.ai && !alone && openFor !== key;
   return (
     <div className="game">
       <header className="top">
@@ -45,7 +62,9 @@ export function Game({ match: m, dispatch, settings, onSettings, onExit, onAgain
             <p>{m.phase === 'narrate' ? 'É a sua vez de narrar.' : m.phase === 'choose' ? 'É hora de escolher uma carta.' : 'É hora de votar.'} Só {player.name} deve olhar a tela agora.</p>
             <Button onClick={() => { play('page'); setOpenFor(key); }}>Sou {player.name}</Button>
           </section>
-        ) : m.phase === 'narrate' ? <Narrate match={m} player={player!} dispatch={dispatch} />
+        ) : player?.ai && m.phase !== 'narrate' ? <AiMove match={m} player={player} dispatch={dispatch} think={think} />
+          : player?.ai ? <AiTurn match={m} player={player} dispatch={dispatch} code={settings.aiCode} />
+          : m.phase === 'narrate' ? <Narrate match={m} player={player!} dispatch={dispatch} />
           : m.phase === 'ai' ? <AiTurn match={m} dispatch={dispatch} code={settings.aiCode} />
           : m.phase === 'choose' ? <Choose match={m} player={player!} dispatch={dispatch} />
           : m.phase === 'reveal' ? <Table match={m} onVote={() => { play('confirm'); dispatch({ type: 'openVoting' }); }} />
