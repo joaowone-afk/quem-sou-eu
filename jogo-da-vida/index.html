@@ -105,9 +105,12 @@ td,th{padding:6px 4px;border-bottom:1px solid #eee;text-align:right;white-space:
     <li>Cada um começa com R$ 200.000 e escolhe <b>faculdade</b> (custa R$ 100.000, salários maiores) ou <b>trabalho</b> direto.</li>
     <li>Gire a roleta (1 a 10) e ande. Ao passar por um <b>💵 Pagamento</b>, receba o salário; parando nele, ganhe um bônus.</li>
     <li>Casas <b>PARE</b> interrompem o movimento: formatura, casamento, casa própria, caminhos e volta aos estudos. Depois, gire de novo.</li>
+    <li>São três bifurcações: <b>Família ou Aventura</b>, <b>Empreendedor ou Viajante</b> e <b>Fama ou Campo</b>.</li>
+    <li>Pelo caminho há negócios, viagens, pets, duelos, dilemas, arte e uma lojinha com amuleto e turbo.</li>
+    <li>Cada um escolhe um <b>sonho secreto</b> que vale R$ 200.000 no fim.</li>
     <li>No <b>Banco</b>, na sua vez: seguros, ações e pagamento de empréstimos.</li>
     <li>Faltou dinheiro? O banco empresta R$ 50.000 automaticamente (devolve R$ 60.000).</li>
-    <li>Quando todos se aposentarem, casas são vendidas, peças VIDA ❤️ são reveladas, filhos rendem bônus e vence o <b>maior patrimônio</b>.</li>
+    <li>Quando todos se aposentarem, casas e negócios são vendidos, peças VIDA ❤️ são reveladas, saem os prêmios e vence o <b>maior patrimônio</b>.</li>
   </ul></details>
 </div></div>
 
@@ -149,21 +152,44 @@ const COLORS = ['#e0475b','#3b6cf6','#22a565','#f59e0b','#8b5cf6','#ec4899','#0e
 const START_MONEY = 200*K, TUITION = 100*K, LOAN = 50*K, LOAN_BACK = 60*K, STOCK = 50*K, CAR_INS = 10*K, LIFE_INS = 10*K;
 
 const JOBS = [
-  ['🛵','Entregador(a)',30],['✂️','Cabeleireiro(a)',40],['🔧','Mecânico(a)',50],['👮','Policial',50],['🎨','Artista',40],['🏃','Atleta',60],['🍳','Cozinheiro(a)',40],['💼','Vendedor(a)',50]
+  ['🛵','Entregador(a)',30],['✂️','Cabeleireiro(a)',40],['🔧','Mecânico(a)',50],['👮','Policial',50],['🎨','Artista',40],['🏃','Atleta',60],['🍳','Cozinheiro(a)',40],['💼','Vendedor(a)',50],['🚒','Bombeiro(a)',50],['🎸','Músico(a)',40],['📸','Fotógrafo(a)',40],['🚜','Agricultor(a)',50]
 ].map(([i,n,s]) => ({i, n, s: s*K, uni: false}));
 const UNI_JOBS = [
-  ['🩺','Médico(a)',100],['⚖️','Advogado(a)',90],['💻','Programador(a)',80],['🏗️','Engenheiro(a)',80],['🍎','Professor(a)',60],['🐾','Veterinário(a)',70],['📐','Arquiteto(a)',70],['✈️','Piloto',90]
+  ['🩺','Médico(a)',100],['⚖️','Advogado(a)',90],['💻','Programador(a)',80],['🏗️','Engenheiro(a)',80],['🍎','Professor(a)',60],['🐾','Veterinário(a)',70],['📐','Arquiteto(a)',70],['✈️','Piloto',90],['🚀','Astronauta',110],['🔬','Cientista',80],['🎬','Cineasta',70],['🦷','Dentista',80]
 ].map(([i,n,s]) => ({i, n, s: s*K, uni: true}));
 // nome, preço, venda (roleta 1-5), venda (roleta 6-10)
 const HOUSES = [
   ['🛖','Cabana na Serra',60,50,120],['🏠','Casa de Vila',100,90,180],['🏢','Apartamento Centro',150,120,260],['🏡','Casa com Jardim',200,170,340],
   ['⛵','Casa Flutuante',120,80,260],['🏘️','Sobrado Colonial',250,220,420],['🏖️','Casa de Praia',300,240,540],['🌳','Casa na Árvore',80,40,200],
-  ['🏰','Mansão Antiga',400,300,700],['🌆','Cobertura Duplex',350,300,600]
+  ['🏰','Mansão Antiga',400,300,700],['🌆','Cobertura Duplex',350,300,600],['🚐','Motorhome',90,60,190],['🏔️','Chalé nos Alpes',220,150,450],['🏝️','Ilha Particular',600,400,1100],['🛸','Casa do Futuro',450,250,950]
 ].map(([i,n,p,lo,hi]) => ({i, n, price: p*K, lo: lo*K, hi: hi*K}));
 
 const ACTIONS = [
   ['🏆','Você venceu um concurso de culinária!',20],['📺','Participou de um programa de TV.',30],['💡','Vendeu uma invenção maluca.',50],['🎟️','Ganhou a rifa do bairro.',10],['📈','Bônus por ótimo desempenho!',40],['🧓','Recebeu uma herança da tia-avó.',60],
-  ['🦷','Tratamento no dentista.',-10],['📱','Deixou o celular cair na piscina.',-10],['🎉','Deu uma festa para os amigos.',-20],['🏝️','Férias dos sonhos!',-30],['🧾','Caiu na malha fina do imposto.',-40],['🐶','Adotou um cachorro (veterinário e ração).',-10]
+  ['🦷','Tratamento no dentista.',-10],['📱','Deixou o celular cair na piscina.',-10],['🎉','Deu uma festa para os amigos.',-20],['🏝️','Férias dos sonhos!',-30],['🧾','Caiu na malha fina do imposto.',-40],['🛋️','Trocou os móveis da sala.',-20],
+['🎂','Ganhou um bolão no trabalho.',30],['🚲','Vendeu a bicicleta antiga.',10],['🎮','Campeão de um torneio de videogame.',20],['🔧','Vazamento na cozinha.',-20],['🚓','Multa por estacionar em local proibido.',-10],['💻','O computador queimou.',-30]
+];
+// [ícone, nome, preço, renda por pagamento]
+const BUSINESSES = [['🌭','Food truck',60,10],['☕','Cafeteria',100,20],['🏨','Pousada',200,40],['🚀','Startup',300,60]].map(([i,n,pr,inc]) => ({i, n, price: pr*K, income: inc*K}));
+const PETS = [['🐶','Cachorro',15],['🐱','Gato',10],['🦜','Papagaio',20],['🐴','Cavalo',40]].map(([i,n,pr]) => ({i, n, price: pr*K}));
+const TRIPS = [['🏖️','Praia no Nordeste',20,1],['🗼','Paris',50,2],['🗻','Japão',70,3],['🦁','Safári na África',60,2],['🐧','Antártida',90,4],['🏜️','Egito',40,2]].map(([i,n,pr,l]) => ({i, n, price: pr*K, life: l}));
+const DREAMS = [
+  {i:'👨‍👩‍👧‍👦', n:'Família grande', d:'termine com 3 filhos ou mais', ok: p => p.kids.length >= 3},
+  {i:'🐾', n:'Amigo dos animais', d:'termine com 2 pets ou mais', ok: p => p.pets.length >= 2},
+  {i:'🌍', n:'Volta ao mundo', d:'faça 3 viagens', ok: p => p.trips.length >= 3},
+  {i:'💼', n:'Grande empresário', d:'termine dono de um negócio e com R$ 500.000 ou mais', ok: p => p.business && p.money >= 500*K},
+  {i:'💛', n:'Coração de ouro', d:'junte 12 peças VIDA', ok: p => p.life.length >= 12},
+  {i:'🌟', n:'Estrela', d:'junte 5 estrelas de fama', ok: p => p.fame >= 5},
+  {i:'🖼️', n:'Colecionador(a)', d:'tenha 2 obras de arte', ok: p => p.art.length >= 2}
+];
+// dilemas: [ícone, título, texto, opção segura {label, efeito}, opção arriscada {label, mínimo na roleta, ganho, perda}]
+const DILEMMAS = [
+  ['🤝','Um amigo pede ajuda','Seu amigo quer abrir um negócio e pede R$ 40.000.','Recusar com carinho',0,'Investir no amigo',5,100,-40],
+  ['🪂','Desafio radical','Um salto de paraquedas filmado para a internet.','Ficar em terra',0,'Saltar!',4,60,-30],
+  ['🎰','Proposta ousada','Trocar o bônus certo de R$ 30.000 por ações da empresa.','Pegar o bônus',30,'Aceitar as ações',6,120,0],
+  ['📦','Baú misterioso','Um leilão de um baú trancado por R$ 30.000.','Passar a vez',0,'Arrematar',6,150,-30],
+  ['🧑‍🍳','Reality de cozinha','Convidaram você para um programa de TV.','Só assistir',0,'Participar',5,80,-10],
+  ['⛏️','Mapa do tesouro','Um velho mapa apareceu no sótão. A expedição custa R$ 50.000.','Vender o mapa',10,'Ir atrás do tesouro',7,250,-50]
 ];
 const LIFE_TEXT = ['Fez trabalho voluntário','Correu uma maratona','Escreveu um livro','Plantou uma floresta','Aprendeu um idioma','Resgatou um gatinho','Conheceu o deserto','Montou uma banda','Descobriu uma estrela','Reformou a praça do bairro'];
 
@@ -172,6 +198,10 @@ const TYPES = {
   start:['🚩','#1d2340','Partida'], pay:['💵','#1f9d55','Pagamento'], action:['❗','#f59e0b','Acontecimento'], life:['❤️','#ec4899','Peça VIDA'],
   baby:['👶','#38bdf8','Bebê'], luck:['🍀','#16a3a3','Dia de sorte'], lawsuit:['⚖️','#7c3aed','Processo'], tax:['🧾','#e0475b','Impostos'],
   crash:['💥','#b45309','Batida de carro'], flood:['🌊','#2563eb','Enchente'], promo:['⭐','#eab308','Promoção'], swap:['🔁','#0d9488','Troca de carreira'],
+  choice:['❓','#9333ea','Dilema'], pet:['🐾','#a16207','Pet'], travel:['✈️','#0284c7','Viagem'], biz:['🏪','#15803d','Negócio próprio'],
+  market:['📊','#4d7c0f','Mercado'], duel:['⚔️','#be123c','Duelo'], party:['🎂','#db2777','Aniversário'], shop:['🛍️','#c026d3','Lojinha'],
+  art:['🖼️','#92400e','Galeria de arte'], show:['🎤','#d97706','Show'], harvest:['🌽','#65a30d','Colheita'], moving:['📦','#57534e','Mudança'],
+  school:['🎒','#0891b2','Escola dos filhos'],
   grad:['🎓','#dc2626','Formatura'], wed:['💍','#dc2626','Casamento'], house:['🏠','#dc2626','Casa própria'], fork:['🔀','#dc2626','Escolha o caminho'],
   night:['🌙','#dc2626','Voltar a estudar'], retire:['🌅','#1d2340','Aposentadoria']
 };
@@ -195,22 +225,44 @@ function segment(id, pts, types, skipFirst = false) {
     return node;
   });
 }
+// bifurcação: o último ponto é o encontro com o caminho seguinte e não vira casa
+function branch(id, pts, types) {
+  segment(id, pts, [...types, 'pay'], true);
+  delete NODES[id + types.length];
+  NODES[id + (types.length-1)].next = [];
+}
+const words = t => t.trim().split(/\s+/);
 const S = segment('s', [[90,185],[91,185]], ['start']);
-const U = segment('u', [[190,90],[300,75],[830,75],[940,150]], ['action','life','pay','action','luck','tax','action','grad']);
-const C = segment('c', [[200,265],[300,290],[780,290],[900,240]], ['pay','action','life','action','pay','life']);
-const M = segment('m', [[1030,190],[1440,190],[1500,300],[1440,410],[150,410],[95,500],[150,590],[280,640]],
-  ['pay','life','action','crash','pay','promo','life','wed','action','pay','life','baby','lawsuit','pay','action','luck','life','pay','swap','action','pay','house','fork']);
-const F = segment('f', [[290,645],[430,550],[1100,550],[1220,635]], ['baby','life','baby','pay','action','baby','life','baby','pay'], true);
-const A = segment('a', [[290,645],[430,740],[1100,740],[1220,655]], ['action','luck','pay','lawsuit','promo','action','luck','life','pay'], true);
-F.pop(); A.pop(); delete NODES.f8; delete NODES.a8; NODES.f7.next = []; NODES.a7.next = [];
-const E = segment('e', [[1240,645],[1440,645],[1500,760],[1440,875],[150,875],[95,970],[150,1065],[1300,1065],[1440,1065]],
-  ['pay','action','flood','life','pay','night','action','tax','luck','pay','life','swap','action','lawsuit','pay','crash','life','action','pay','promo','flood','life','luck','action','pay','tax','life','action','retire']);
-NODES.s0.next = ['u0','c0']; U[7].next = ['m0']; C[5].next = ['m0']; M[22].next = ['f0','a0']; NODES.f7.next = ['e0']; NODES.a7.next = ['e0'];
+segment('u', [[190,90],[300,75],[830,75],[940,150]], words('action life pet action luck tax choice grad'));
+segment('c', [[200,265],[300,290],[780,290],[900,240]], words('pay action life shop pay life'));
+segment('m', [[1030,190],[1440,190],[1500,300],[1440,410],[150,410],[95,500],[150,590],[280,640]],
+  words('pay life choice crash pay pet life wed travel pay party baby lawsuit pay biz luck life pay duel action pay house fork'));
+branch('f', [[290,645],[430,550],[1100,550],[1220,635]], words('baby life pet pay school baby life baby pay'));
+branch('a', [[290,645],[430,740],[1100,740],[1220,655]], words('action travel pay duel promo choice luck travel pay'));
+segment('e', [[1240,645],[1440,645],[1500,760],[1440,875],[150,875],[95,970],[150,1065],[1440,1065],[1505,1180],[1430,1320],[1320,1325]],
+  words('pay action flood life pay night shop tax luck pay art swap party choice pay crash life market pay promo duel life luck pet pay travel baby action pay moving life choice crash pay life fork'));
+branch('b', [[1320,1325],[1180,1230],[430,1230],[310,1315]], words('biz market pay market choice biz pay market pay'));
+branch('t', [[1320,1325],[1180,1420],[430,1420],[310,1335]], words('travel life pay travel art travel pay life pay'));
+segment('g', [[290,1325],[150,1325],[95,1460],[150,1595],[1440,1595],[1505,1710],[1440,1825],[1320,1825]],
+  words('pay party action flood shop pay school lawsuit life duel pay tax choice swap pay luck art life pay fork'));
+branch('d', [[1320,1825],[1180,1730],[430,1730],[310,1815]], words('show life show pay choice show party pay show'));
+branch('r', [[1320,1825],[1180,1920],[430,1920],[310,1835]], words('harvest pet pay harvest life harvest pet pay harvest'));
+segment('h', [[290,1825],[150,1825],[95,1960],[150,2095],[1440,2095],[1505,2210],[1440,2325],[450,2325]],
+  words('pay travel life crash pay market choice duel pay life shop flood action pay party art lawsuit pay school luck life tax pay promo travel choice pay action life retire'));
+const FORKS = {
+  m22: [['f0','👨‍👩‍👧','Caminho Família','Bebês, pets e peças VIDA'], ['a0','🧭','Caminho Aventura','Viagens, duelos e promoções']],
+  e35: [['b0','💼','Caminho Empreendedor','Abra um negócio que rende a cada pagamento'], ['t0','🌍','Caminho Viajante','Viagens, arte e muitas peças VIDA']],
+  g19: [['d0','🌟','Caminho da Fama','Shows, dinheiro e estrelas'], ['r0','🌾','Caminho do Campo','Colheitas e bichinhos']]
+};
+NODES.s0.next = ['u0','c0']; NODES.u7.next = ['m0']; NODES.c5.next = ['m0'];
+for (const [id, opts] of Object.entries(FORKS)) NODES[id].next = opts.map(o => o[0]);
+NODES.f8.next = NODES.a8.next = ['e0']; NODES.b8.next = NODES.t8.next = ['g0']; NODES.d8.next = NODES.r8.next = ['h0'];
+const BW = 1600, BH = 2420;
 
 function drawBoard() {
   let h = '';
   const deco = (e, x, y, s = 44) => h += `<text x="${x}" y="${y}" font-size="${s}" text-anchor="middle">${e}</text>`;
-  h += '<rect x="-400" y="-300" width="2400" height="1750" fill="#86cf82"/>';
+  h += '<rect x="-600" y="-400" width="2800" height="3250" fill="#86cf82"/>';
   [[380,180,190,50],[1250,300,120,48],[700,645,230,45],[500,970,260,48],[1100,970,200,45]].forEach(([x,y,w,r]) => h += `<ellipse cx="${x}" cy="${y}" rx="${w}" ry="${r}" fill="#79c476"/>`);
   h += '<ellipse cx="1180" cy="330" rx="110" ry="32" fill="#7cc8f0"/>'; deco('🦆',1180,340,32);
   for (const n of Object.values(NODES)) for (const id of n.next) {
@@ -229,9 +281,14 @@ function drawBoard() {
   }
   const sign = (t, x, y) => h += `<rect x="${x - t.length*6.5}" y="${y-19}" width="${t.length*13}" height="28" rx="8" fill="#fffaf0" stroke="#1d2340" stroke-width="2"/><text x="${x}" y="${y+1}" font-size="17" font-weight="900" fill="#1d2340" text-anchor="middle">${t}</text>`;
   sign('FACULDADE', 250, 145); sign('TRABALHO', 240, 225); sign('CAMINHO FAMÍLIA', 560, 615); sign('CAMINHO AVENTURA', 880, 690);
+  sign('EMPREENDEDOR', 760, 1295); sign('VIAJANTE', 760, 1370); sign('CAMINHO DA FAMA', 760, 1795); sign('VIDA NO CAMPO', 760, 1870);
+  [['🏦',430,1335,64],['🏢',1040,1340,64],['✈️',560,1345,48],['🗽',1150,1340,56],['🎪',430,1840,70],['🎬',1030,1840,56],['🐄',560,1845,50],['🌾',1150,1840,56],
+   ['🏟️',380,1510,80],['🦒',900,1510,66],['🎢',1250,1510,80],['🏯',380,2010,76],['🗿',800,2010,64],['🚀',1200,2015,76],['🎆',240,2240,80],['🎂',620,2215,52],['🐳',1000,2215,64],['🦩',1300,2215,56],
+   ['🌵',80,1150,60],['⛵',600,1155,56],['🦊',1000,1155,40],['🌳',300,1150,46],['🌲',800,1160,46],['🌳',1200,1150,46],['🌲',60,1750,56],['🌴',1550,1420,60],['🌴',60,2200,60],['🌳',200,2380,46],['🌲',1550,2420,50],['🌷',620,1510,36],['🌻',1060,2010,40],['🌳',1560,1930,50]]
+    .forEach(([e,x,y,z]) => deco(e,x,y,z));
   deco('🏫',560,200,80); deco('🏭',720,195,50); deco('⛪',960,345,72); deco('🎈',870,345,38); deco('🏘️',330,520,60); deco('🎡',1370,540,90);
   deco('⛰️',1360,970,80); deco('🎠',420,665,55); deco('🏕️',1060,665,55); deco('🌋',720,995,64); deco('🏥',300,995,56); deco('🏬',920,995,60); deco('⛲',560,345,42);
-  deco('🏖️',60,1130,60); deco('🏰',1545,1000,86); deco('🌻',1545,1115,50);
+  deco('🏖️',60,1250,60); deco('🏰',220,2345,90); deco('🌻',340,2355,50);
   [[60,60],[1100,75],[1250,90],[1400,75],[1540,120],[60,340],[170,320],[700,345],[1320,350],[60,660],[170,690],[1500,460],[1540,640],[60,840],[200,970],[420,965],[640,975],[800,965],[1040,975],[1200,965],[620,660],[780,645],[860,190],[60,1000],[400,1140],[900,1140]]
     .forEach(([x,y],i) => deco(['🌳','🌲','🌳','🌷'][i%4], x, y, i%4===3 ? 30 : 46));
   $('#board').innerHTML = h + '<g id="cars"></g>';
@@ -253,7 +310,7 @@ const sndLoss = () => [330,247].forEach((f,i) => tone(f,.2,'sawtooth',i*.14,.05)
 
 /* ---------- estado ---------- */
 let G = null, busy = false, overview = false, rotation = 0;
-const SAVE = 'estrada-da-vida-v1';
+const SAVE = 'estrada-da-vida-v2';
 const me = () => G.players[G.turn];
 const others = p => G.players.filter(q => q !== p);
 const save = () => { try { localStorage.setItem(SAVE, JSON.stringify(G)); } catch {} };
@@ -345,10 +402,12 @@ async function bank() {
       {icon:'❤️‍🩹', label:'Seguro de vida', desc: p.lifeIns ? 'Você já tem (paga R$ 50.000 no fim)' : `${money(LIFE_INS)} — paga R$ 50.000 no fim`, value:'life', disabled: p.lifeIns || p.money < LIFE_INS},
       {icon:'📈', label:'Comprar ação', desc: p.stock ? `Sua ação é a nº ${p.stock}` : `${money(STOCK)} — ganha R$ 20.000 sempre que a roleta cair no seu número`, value:'stock', disabled: !!p.stock || p.money < STOCK},
       {icon:'💳', label:'Pagar um empréstimo', desc:`Você deve ${p.loans} × ${money(LOAN_BACK)}`, value:'loan', disabled: !p.loans || p.money < LOAN_BACK},
+      {icon:'💭', label:'Ver meu sonho secreto', desc:'Só você deve olhar', value:'dream'},
       {label:'Fechar', value:'close', cls:'primary'}
     ];
     const c = await ask({icon:'🏦', title:'Banco', html:`<p>${esc(p.name)} — saldo <b>${money(p.money)}</b></p>`, options: opts});
     if (c === 'close') break;
+    if (c === 'dream') { const d = DREAMS[p.dream-1]; await result(d.i, d.n, 0, `Para realizar: ${d.d}.`); }
     if (c === 'car') { pay(p, -CAR_INS, 'seguro do carro'); p.carIns = true; }
     if (c === 'life') { pay(p, -LIFE_INS, 'seguro de vida'); p.lifeIns = true; }
     if (c === 'loan') { pay(p, -LOAN_BACK, 'empréstimo quitado'); p.loans--; }
@@ -366,7 +425,13 @@ function giveLife(p, reason) {
   const v = pick([10,20,30,40,50,60,80,100,150,200])*K;
   p.life.push(v); log(`❤️ ${p.name} ganhou uma peça VIDA (${reason}).`); render();
 }
-const payday = (p, bonus) => p.job && pay(p, p.job.s + (bonus ? 10*K : 0), bonus ? 'salário + bônus' : 'salário');
+const payday = (p, bonus) => {
+  if (p.job) pay(p, p.job.s + (bonus ? 10*K : 0), bonus ? 'salário + bônus' : 'salário');
+  if (p.business) pay(p, p.business.income, `lucro: ${p.business.n}`);
+};
+const result = (icon, title, v, text = '') => ask({icon, title, html:`${text ? `<p>${text}</p>` : ''}${v ? `<div class="big" style="color:var(--${v>0?'green':'red'})">${v>0?'+':''}${money(v)}</div>` : ''}`});
+const yesNo = (icon, title, html, yes, no) => ask({icon, title, html, options:[{label:yes, value:true, cls:'primary'},{label:no, value:false}]});
+const playerOptions = p => others(p).map(q => ({icon:'🚗', label:esc(q.name), desc:money(q.money), value:G.players.indexOf(q)}));
 
 async function baby(p, sexes) {
   p.kids.push(...sexes); render();
@@ -393,7 +458,7 @@ const EVENTS = {
   },
   async lawsuit(p) {
     const q = await ask({icon:'⚖️', title:'Processo!', html:`<p>${esc(p.name)}, quem vai pagar R$ 50.000 para você?</p>`,
-      options: others(p).map(q => ({icon:'🚗', label:esc(q.name), desc:money(q.money), value:G.players.indexOf(q)}))});
+      options: playerOptions(p)});
     pay(G.players[q], -50*K, 'perdeu o processo'); pay(p, 50*K, 'ganhou o processo');
   },
   async tax(p) {
@@ -439,6 +504,102 @@ const EVENTS = {
     if (ins) { pay(p, -cost, 'seguro da casa'); p.houseIns = true; }
   },
   async fork() {},
+  async choice(p) {
+    const [icon, title, text, safe, safeV, risk, min, win, lose] = pick(DILEMMAS);
+    const go = await ask({icon, title, html:`<p>${text}</p>`, options:[
+      {icon:'🛡️', label:safe, desc: safeV ? `Ganha ${money(safeV*K)} na certa` : 'Nada muda', value:false},
+      {icon:'🎲', label:risk, desc:`Roleta ${min} ou mais: +${money(win*K)}${lose ? ` · senão: ${money(lose*K)}` : ' · senão: nada'}`, value:true}]});
+    if (!go) return safeV ? pay(p, safeV*K, title) : undefined;
+    const n = await eventSpin(title, `<p>Precisa tirar <b>${min} ou mais</b>.</p>`, icon), v = (n >= min ? win : lose)*K;
+    pay(p, v, title);
+    await result(n >= min ? '🎉' : '😬', `Saiu ${n}!`, v, n >= min ? 'Deu certo!' : 'Não foi dessa vez.');
+  },
+  async pet(p) {
+    const pet = await ask({icon:'🐾', title:'Quer adotar um pet?', html:'<p>Cada pet vale uma peça VIDA agora e R$ 20.000 no fim.</p>',
+      options: shuffle(PETS).slice(0,3).map(x => ({icon:x.i, label:x.n, desc:`Custa ${money(x.price)}`, value:x})).concat({label:'Agora não', value:null})});
+    if (!pet) return;
+    pay(p, -pet.price, `adotou: ${pet.n}`); p.pets.push(pet.i); giveLife(p, 'novo pet'); render();
+  },
+  async travel(p) {
+    const t = await ask({icon:'✈️', title:'Para onde vamos?', html:`<p>Saldo: <b>${money(p.money)}</b></p>`,
+      options: shuffle(TRIPS).slice(0,3).map(x => ({icon:x.i, label:x.n, desc:`${money(x.price)} · ${x.life} peça${x.life>1?'s':''} VIDA`, value:x})).concat({label:'Ficar em casa', value:null})});
+    if (!t) return;
+    pay(p, -t.price, `viagem: ${t.n}`); p.trips.push(t.i);
+    for (let i = 0; i < t.life; i++) giveLife(p, t.n);
+    await result(t.i, `Boa viagem: ${t.n}!`, 0, `Você trouxe ${t.life} peça(s) VIDA na mala.`);
+  },
+  async biz(p) {
+    const list = BUSINESSES.filter(b => !p.business || b.income > p.business.income);
+    if (!list.length) { pay(p, p.business.income*2, 'lucro extra'); return result(p.business.i, 'Seu negócio está bombando!', p.business.income*2); }
+    const b = await ask({icon:'🏪', title: p.business ? 'Quer crescer?' : 'Abrir um negócio?', html:`<p>Ele rende dinheiro em todo pagamento e, no fim, é vendido pelo preço de compra. Saldo: <b>${money(p.money)}</b></p>`,
+      options: list.map(x => ({icon:x.i, label:x.n, desc:`Custa ${money(x.price)} · rende ${money(x.income)} por pagamento`, value:x})).concat({label:'Agora não', value:null})});
+    if (!b) return;
+    if (p.business) pay(p, p.business.price, `vendeu: ${p.business.n}`);
+    pay(p, -b.price, `abriu: ${b.n}`); p.business = b; render();
+  },
+  async market(p) {
+    if (!p.business) return EVENTS.biz(p);
+    const n = await eventSpin('Movimento no mercado', `<p>Como vai ${p.business.i} ${p.business.n}?<br><b>1–3</b>: crise · <b>4–10</b>: lucro</p>`, '📊');
+    const v = n <= 3 ? -p.business.income : p.business.income * (n >= 8 ? 4 : 2);
+    pay(p, v, 'mercado'); await result(n <= 3 ? '📉' : '📈', `Saiu ${n}!`, v);
+  },
+  async duel(p) {
+    const i = await ask({icon:'⚔️', title:'Duelo de roleta!', html:`<p>${esc(p.name)}, escolha quem desafiar. O maior número leva R$ 50.000.</p>`, options: playerOptions(p)});
+    const q = G.players[i]; let a, b;
+    do {
+      a = await eventSpin(`Duelo: ${esc(p.name)}`, '<p>Gire a sua vez.</p>', '⚔️');
+      b = await eventSpin(`Duelo: ${esc(q.name)}`, `<p>${esc(p.name)} tirou ${a}. Sua vez!</p>`, '⚔️');
+    } while (a === b);
+    const [w, l] = a > b ? [p, q] : [q, p];
+    pay(l, -50*K, 'perdeu o duelo'); pay(w, 50*K, 'venceu o duelo');
+    await result('🏅', `${esc(w.name)} venceu!`, 0, `${a} × ${b}`);
+  },
+  async party(p) {
+    for (const q of others(p)) pay(q, -10*K, 'presente de aniversário');
+    const v = 10*K*(G.players.length-1);
+    pay(p, v, 'presentes de aniversário');
+    await result('🎂', `Parabéns, ${esc(p.name)}!`, v, 'Cada jogador deu R$ 10.000 de presente.');
+  },
+  async shop(p) {
+    const item = await ask({icon:'🛍️', title:'Lojinha', html:`<p>Saldo: <b>${money(p.money)}</b></p>`, options:[
+      {icon:'🧿', label:'Amuleto da sorte', desc:`${money(20*K)} · permite girar de novo uma vez`, value:'amulet'},
+      {icon:'🏎️', label:'Motor turbo', desc:`${money(30*K)} · +3 casas nas próximas 2 jogadas`, value:'turbo'},
+      {icon:'📚', label:'Especialização', desc:`${money(60*K)} · salário sobe R$ 20.000`, value:'course'},
+      {label:'Só olhar', value:null}]});
+    if (item === 'amulet') { pay(p, -20*K, 'amuleto'); p.amulets++; }
+    if (item === 'turbo') { pay(p, -30*K, 'motor turbo'); p.turbo = 2; }
+    if (item === 'course') { pay(p, -60*K, 'especialização'); p.job.s += 20*K; }
+    render();
+  },
+  async art(p) {
+    const name = pick(['Gato Azul','Sol de Inverno','Mulher com Guarda-chuva','O Grande Borrão','Barcos ao Vento','Cidade Dormindo']);
+    if (!await yesNo('🖼️', 'Galeria de arte', `<p>O quadro “${name}” custa <b>R$ 50.000</b>.<br>No fim pode valer de R$ 10.000 a R$ 200.000.</p>`, 'Comprar', 'Deixar na parede')) return;
+    pay(p, -50*K, `quadro ${name}`); p.art.push(pick([10,20,40,60,80,100,150,200])*K); render();
+  },
+  async show(p) {
+    const n = await eventSpin('Hora do show!', '<p>Você ganha o número × R$ 10.000. Com <b>6 ou mais</b>, ganha 2 estrelas; senão, 1.</p>', '🎤');
+    p.fame += n >= 6 ? 2 : 1; pay(p, n*10*K, 'cachê');
+    await result('🌟', `Saiu ${n}!`, n*10*K, `Você agora tem ${p.fame} estrela(s). Cada uma vale R$ 20.000 no fim.`);
+  },
+  async harvest(p) {
+    const n = await eventSpin('Colheita', '<p>Gire: você ganha o número × R$ 8.000 e uma peça VIDA.</p>', '🌽');
+    pay(p, n*8*K, 'colheita'); giveLife(p, 'vida no campo');
+    await result('🧺', `Saiu ${n}!`, n*8*K);
+  },
+  async moving(p) {
+    if (!p.house) return EVENTS.house(p);
+    const old = p.house;
+    if (!await yesNo('📦', 'Quer se mudar?', `<p>Você pode vender ${old.i} ${old.n} (gire a roleta) e comprar outra casa.</p>`, 'Mudar de casa', 'Ficar onde estou')) return;
+    const n = await eventSpin('Venda da casa', `<p>1–5: ${money(old.lo)} · 6–10: ${money(old.hi)}</p>`, '🏷️');
+    p.house = null; p.houseIns = false; pay(p, n > 5 ? old.hi : old.lo, `vendeu ${old.n}`);
+    await EVENTS.house(p);
+  },
+  async school(p) {
+    if (!p.kids.length) return result('🎒', 'Volta às aulas', 0, 'Você não tem filhos: nada a pagar.');
+    const v = 10*K*p.kids.length;
+    pay(p, -v, 'escola dos filhos'); giveLife(p, 'orgulho dos filhos');
+    await result('🎒', 'Boletim nota dez!', -v, 'Material escolar pago e uma peça VIDA pelo orgulho.');
+  },
   async night(p) {
     const yes = await ask({icon:'🌙', title:'Escola noturna', html:`<p>Por ${money(50*K)} você ganha um diploma e escolhe uma profissão melhor.<br>Hoje: ${p.job.i} ${p.job.n}, ${money(p.job.s)}</p>`,
       options:[{label:'Estudar', value:true},{label:'Seguir em frente', value:false}]});
@@ -465,6 +626,7 @@ function carSvg(p, i) {
   const pegs = [p.gender, ...(p.married ? [p.gender === 'm' ? 'h' : 'm'] : []), ...p.kids];
   let h = '';
   pegs.slice(0, 6).forEach((g, k) => { const x = -17 + (k%3)*15, y = -14 - Math.floor(k/3)*13; h += `<circle cx="${x}" cy="${y}" r="6" fill="${g==='m'?'#ff9ecb':'#8ecbff'}" stroke="#1d2340" stroke-width="2"/>`; });
+  p.pets.slice(0, 3).forEach((pet, k) => h += `<text x="${-26 - k*15}" y="10" font-size="16" text-anchor="middle">${pet}</text>`);
   return `${i === G.turn ? '<ellipse cx="0" cy="12" rx="38" ry="11" fill="#ffe45c" opacity=".9"/>' : ''}
     <path d="M-28 6V-6Q-28-10-22-10H12L19-1L27 1Q31 2 31 7V9H-28Z" fill="${p.color}" stroke="#1d2340" stroke-width="3" stroke-linejoin="round"/>${h}
     <circle cx="-16" cy="10" r="7" fill="#1d2340"/><circle cx="18" cy="10" r="7" fill="#1d2340"/><circle cx="-16" cy="10" r="2.5" fill="#fff"/><circle cx="18" cy="10" r="2.5" fill="#fff"/>`;
@@ -482,15 +644,15 @@ function renderCars() {
   });
   layer.append(layer.querySelector(`[data-p="${G.turn}"]`)); // carro da vez por cima
 }
-let view = [0,0,1600,1160], anim;
+let view = [0,0,BW,1200], anim;
 function camera() {
   const box = $('#board').getBoundingClientRect(), ratio = box.width / (box.height || 1), n = NODES[me().at];
   let to;
-  if (overview) to = [0,0,1600,1160];
+  if (overview) to = [0,0,BW,BH];
   else {
     const h = Math.max(420, 620 / ratio), w = h * ratio;
     const clamp = (v, size, max) => size >= max ? (max-size)/2 : Math.max(-20, Math.min(max-size+20, v));
-    to = [clamp(n.x - w/2, w, 1600), clamp(n.y - h/2, h, 1160), w, h];
+    to = [clamp(n.x - w/2, w, BW), clamp(n.y - h/2, h, BH), w, h];
   }
   const from = view, t0 = performance.now(); cancelAnimationFrame(anim);
   const step = t => {
@@ -503,7 +665,7 @@ function camera() {
 }
 function summary(p) {
   return [p.job ? `${p.job.i} ${p.job.n} (${money(p.job.s)})` : '🎓 Estudante', p.married ? '💍' : '', p.kids.length ? `👶×${p.kids.length}` : '',
-    p.house ? p.house.i + (p.houseIns ? '☂️' : '') : '', `❤️×${p.life.length}`, p.stock ? `📈nº${p.stock}` : '', p.carIns ? '🛡️' : '', p.loans ? `💳×${p.loans}` : ''].filter(Boolean).join(' · ');
+    p.house ? p.house.i + (p.houseIns ? '☂️' : '') : '', p.business ? p.business.i : '', p.pets.join(''), p.trips.length ? `✈️×${p.trips.length}` : '', p.art.length ? `🖼️×${p.art.length}` : '', p.fame ? `⭐×${p.fame}` : '', p.amulets ? `🧿×${p.amulets}` : '', p.turbo ? '🏎️' : '', `❤️×${p.life.length}`, p.stock ? `📈nº${p.stock}` : '', p.carIns ? '🛡️' : '', p.loans ? `💳×${p.loans}` : ''].filter(Boolean).join(' · ');
 }
 function render() {
   if (!G) return;
@@ -521,9 +683,7 @@ async function choosePath(p) {
   if (p.at === 's0') return ask({icon:'🚩', title:'Como começar a vida?', options:[
     {icon:'🎓', label:'Faculdade', desc:`Custa ${money(TUITION)}, mas abre profissões que pagam mais`, value:'u0'},
     {icon:'💼', label:'Trabalhar já', desc:'Salário desde o começo, sem custo', value:'c0'}]});
-  return ask({icon:'🔀', title:'Qual caminho?', options:[
-    {icon:'👨‍👩‍👧', label:'Caminho Família', desc:'Muitos bebês e peças VIDA', value:n.next[0]},
-    {icon:'🧭', label:'Caminho Aventura', desc:'Sorte, promoções e processos', value:n.next[1]}]});
+  return ask({icon:'🔀', title:'Qual caminho?', html:`<p>${esc(p.name)}, saldo <b>${money(p.money)}</b></p>`, options: FORKS[n.id].map(([value, icon, label, desc]) => ({icon, label, desc, value}))});
 }
 async function move(p, steps) {
   while (steps > 0) {
@@ -545,6 +705,11 @@ async function playTurn() {
   busy = true; render(); camera(); save();
   await ask({icon:'🚗', title:`Vez de ${esc(p.name)}`, peek:false,
     html:`<p>Seu dinheiro</p><div class="big" style="color:${p.color}">${money(p.money)}</div><p>${summary(p)}</p>`, options:[{label:'Jogar', value:1, cls:'primary'}]});
+  if (!p.dream) {
+    p.dream = await ask({icon:'💭', title:`Sonho secreto de ${esc(p.name)}`, html:'<p>Só você deve olhar! Realizando o sonho, ganha <b>R$ 200.000</b> no fim.</p>',
+      options: shuffle(DREAMS.map((d, i) => [d, i])).slice(0,3).map(([d, i]) => ({icon:d.i, label:d.n, desc:d.d, value:i+1}))});
+    save();
+  }
   if (p.at === 's0' && !p.branch) {
     const first = await choosePath(p);
     p.branch = first;
@@ -554,8 +719,10 @@ async function playTurn() {
   }
   let again = true;
   while (again) {
-    const steps = await waitSpin();
+    let steps = await waitSpin();
+    if (p.amulets && await yesNo('🧿', `Saiu ${steps}`, '<p>Usar o amuleto da sorte para girar de novo?</p>', 'Usar amuleto', `Ficar com ${steps}`)) { p.amulets--; steps = await spinWheel(); }
     log(`🎡 ${p.name} tirou ${steps}.`);
+    if (p.turbo) { p.turbo--; steps += 3; log('🏎️ Turbo: +3 casas.'); }
     const type = await move(p, steps);
     await wait(250);
     await EVENTS[type]?.(p);
@@ -578,9 +745,16 @@ async function finish() {
   overview = true; camera();
   const rows = G.players.map(p => {
     const spin = 1 + rnd(10);
-    const r = {p, cash: p.money, house: p.house ? (spin > 5 ? p.house.hi : p.house.lo) : 0, life: p.life.reduce((a,b) => a+b, 0),
-      extra: p.kids.length*30*K + (p.lifeIns ? 50*K : 0) + (p.stock ? STOCK : 0), debt: p.loans*LOAN_BACK};
-    r.total = r.cash + r.house + r.life + r.extra - r.debt;
+    const dream = DREAMS[p.dream-1], prizes = [];
+    if (dream?.ok(p)) prizes.push([`${dream.i} realizou o sonho “${dream.n}”`, 200*K]);
+    for (const [label, val] of [['👶 mais filhos', q => q.kids.length], ['❤️ mais peças VIDA', q => q.life.length], ['✈️ mais viagens', q => q.trips.length]]) {
+      const top = Math.max(...G.players.map(val));
+      if (top > 0 && val(p) === top) prizes.push([label, 50*K]);
+    }
+    const r = {p, prizes, cash: p.money, house: p.house ? (spin > 5 ? p.house.hi : p.house.lo) : 0, life: p.life.reduce((a,b) => a+b, 0),
+      extra: p.kids.length*30*K + (p.lifeIns ? 50*K : 0) + (p.stock ? STOCK : 0) + p.pets.length*20*K + p.art.reduce((a,b) => a+b, 0) + p.fame*20*K + (p.business?.price ?? 0),
+      prize: prizes.reduce((a,b) => a+b[1], 0), debt: p.loans*LOAN_BACK};
+    r.total = r.cash + r.house + r.life + r.extra + r.prize - r.debt;
     return r;
   }).sort((a,b) => b.total - a.total);
   try { localStorage.removeItem(SAVE); } catch {}
@@ -591,9 +765,10 @@ async function finish() {
     $('#fx').append(c); setTimeout(() => c.remove(), 7000);
   }
   sndGain(); setTimeout(sndGain, 400);
+  await ask({icon:'🎖️', title:'Premiação', html: rows.map(r => `<p><b style="color:${r.p.color}">${esc(r.p.name)}</b><br>${r.prizes.length ? r.prizes.map(([t,v]) => `${t}: +${money(v)}`).join('<br>') : 'sem prêmios desta vez'}</p>`).join(''), options:[{label:'Ver o ranking', value:1, cls:'primary'}]});
   const best = rows[0].total, champs = rows.filter(r => r.total === best).map(r => esc(r.p.name)).join(' e ');
-  await ask({icon:'🏆', title:`${champs} venceu!`, html:`<div class="big">${money(best)}</div><div class="scroll"><table><tr><th>Jogador</th><th>Dinheiro</th><th>Casa</th><th>VIDA</th><th>Bônus</th><th>Dívida</th><th>Total</th></tr>${rows.map((r,i) =>
-    `<tr><td>${['🥇','🥈','🥉'][i] ?? `${i+1}º`} ${esc(r.p.name)}</td><td>${money(r.cash)}</td><td>${money(r.house)}</td><td>${money(r.life)}</td><td>${money(r.extra)}</td><td>${money(-r.debt)}</td><td><b>${money(r.total)}</b></td></tr>`).join('')}</table></div>`,
+  await ask({icon:'🏆', title:`${champs} venceu!`, html:`<div class="big">${money(best)}</div><div class="scroll"><table><tr><th>Jogador</th><th>Dinheiro</th><th>Casa</th><th>VIDA</th><th>Bens</th><th>Prêmios</th><th>Dívida</th><th>Total</th></tr>${rows.map((r,i) =>
+    `<tr><td>${['🥇','🥈','🥉'][i] ?? `${i+1}º`} ${esc(r.p.name)}</td><td>${money(r.cash)}</td><td>${money(r.house)}</td><td>${money(r.life)}</td><td>${money(r.extra)}</td><td>${money(r.prize)}</td><td>${money(-r.debt)}</td><td><b>${money(r.total)}</b></td></tr>`).join('')}</table></div>`,
     options:[{label:'Jogar de novo', value:1, cls:'primary'}]});
   showSetup();
 }
@@ -617,9 +792,10 @@ function openGame() {
   drawBoard(); renderLog(); render(); run();
 }
 $('#start').onclick = () => {
-  G = {turn:0, retiredCount:0, log:[], players: [...Array(count)].map((_, i) => ({
+  G = {v:2, turn:0, retiredCount:0, log:[], players: [...Array(count)].map((_, i) => ({
     name: names[i].trim() || `Jogador ${i+1}`, color: COLORS[i], gender: genders[i], money: START_MONEY, at:'s0', branch:null,
-    job:null, degree:false, married:false, kids:[], house:null, houseIns:false, carIns:false, lifeIns:false, stock:0, loans:0, life:[], retired:0}))};
+    job:null, degree:false, married:false, kids:[], house:null, houseIns:false, carIns:false, lifeIns:false, stock:0, loans:0, life:[], retired:0,
+    dream:0, pets:[], trips:[], art:[], business:null, fame:0, amulets:0, turbo:0}))};
   tone(660); openGame();
 };
 $('#resume').onclick = () => { G = load(); if (G) openGame(); };
@@ -637,7 +813,7 @@ addEventListener('resize', () => G && !$('#game').classList.contains('hidden') &
 buildWheel();
 // mantém a partida quando a página é atualizada com uma nova versão
 window.claude?.hot?.snapshot(() => $('#game').classList.contains('hidden') ? null : G);
-const boot = data => { if (data?.players) { G = data; openGame(); } else renderSetup(); };
+const boot = data => { if (data?.v === 2) { G = data; openGame(); } else renderSetup(); };
 window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data);
 </script>
 </body>
