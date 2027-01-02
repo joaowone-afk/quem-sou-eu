@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Hóquei de mesa</title>
+<meta name="claude:search" content="Jogo de hóquei de mesa (air hockey, aero hockey) de parque de diversões, com colchão de ar e física realista. A pessoa arrasta o rebatedor com o dedo ou o mouse e tenta colocar o disco no gol, contra o computador em três níveis ou a dois na mesma tela. Mesa branca com moldura amarela de lâmpadas sobre fundo turquesa.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@700;900&family=Titan+One&display=swap">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<canvas id="mesa" aria-label="Mesa de hóquei"></canvas>
+
+<header id="placar" hidden>
+  <div class="lado azul"><span id="nome0">Você</span><b id="gols0">0</b></div>
+  <div class="botoes">
+    <button id="btSom" aria-pressed="true" aria-label="Som">
+      <svg viewBox="0 0 24 24"><path d="M4 9v6h4l6 5V4L8 9z"/><path class="ondas" d="M17 8q3 4 0 8M19.5 5q5 7 0 14"/><path class="mudo" d="M17 9l5 6M22 9l-5 6"/></svg>
+    </button>
+    <button id="btPausa" aria-label="Pausar">
+      <svg viewBox="0 0 24 24"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>
+    </button>
+  </div>
+  <div class="lado rosa"><b id="gols1">0</b><span id="nome1">Computador</span></div>
+</header>
+
+<div id="aviso" role="status" aria-live="polite"></div>
+
+<main id="menu">
+  <form id="painel">
+    <h1 id="titulo">Hóquei de mesa</h1>
+    <p id="resultado" hidden></p>
+    <div id="opcoes">
+      <fieldset>
+        <legend>Quem joga</legend>
+        <label><input type="radio" name="modo" id="modoPc" value="pc" checked><span>Contra o computador</span></label>
+        <label><input type="radio" name="modo" id="modoDois" value="dois"><span>Dois na mesma tela</span></label>
+      </fieldset>
+      <fieldset id="campoNivel">
+        <legend>Nível</legend>
+        <label><input type="radio" name="nivel" id="nivelFacil" value="facil"><span>Fácil</span></label>
+        <label><input type="radio" name="nivel" id="nivelMedio" value="medio" checked><span>Médio</span></label>
+        <label><input type="radio" name="nivel" id="nivelDificil" value="dificil"><span>Difícil</span></label>
+      </fieldset>
+      <fieldset>
+        <legend>Ganha quem fizer</legend>
+        <label><input type="radio" name="meta" id="meta5" value="5"><span>5 gols</span></label>
+        <label><input type="radio" name="meta" id="meta7" value="7" checked><span>7 gols</span></label>
+        <label><input type="radio" name="meta" id="meta10" value="10"><span>10 gols</span></label>
+      </fieldset>
+    </div>
+    <button id="jogar" type="submit">Jogar</button>
+    <button id="sair" type="button" hidden>Voltar ao menu</button>
+    <p id="ajuda"></p>
+  </form>
+</main>
+
+<script src="fisica.js"></script>
+<script src="robo.js"></script>
+<script src="som.js"></script>
+<script src="jogo.js"></script>
+</body>
+</html>
