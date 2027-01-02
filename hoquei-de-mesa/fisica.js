@@ -6,13 +6,14 @@
 (function (raiz) {
   'use strict';
 
-  const W = 1.0, L = 2.0;           // mesa de fliperama
-  const GOL = 0.34;                 // largura da boca do gol
+  const W = 1.0;
+  let L = 2.0;                      // o comprimento acompanha o formato da tela (ver comprimento())
+  const GOL = 0.42;                 // largura da boca do gol
   const GX0 = (W - GOL) / 2, GX1 = (W + GOL) / 2;
 
-  const DISCO = { r: 0.036, m: 0.025 };
+  const DISCO = { r: 0.062, m: 0.03 };
   DISCO.I = 0.5 * DISCO.m * DISCO.r ** 2;   // inércia de um disco maciço
-  const BATE = { r: 0.052, m: 0.55 };       // rebatedor + massa efetiva da mão
+  const BATE = { r: 0.095, m: 0.55 };       // rebatedor + massa efetiva da mão
 
   const PASSO = 1 / 1000;           // 1 ms: a 12 m/s o disco anda 12 mm, não atravessa nada
   const VMAX_DISCO = 12, VMAX_BATE = 6.5;
@@ -22,7 +23,11 @@
   const ATRITO_SECO = 0.0035, VISCOSO = 0.11, ARRASTO = 0.013, FREIO_GIRO = 0.25;
   const SOPRO = 0.03;               // empurrãozinho irregular dos furinhos (m/s²)
 
-  // A mão puxa o rebatedor como uma mola criticamente amortecida, com força limitada.
+  // Rebatedor "direto" (gente jogando): chega ao dedo no mesmo quadro, sem atraso nenhum.
+  // O deslocamento por passo é limitado só para não pular por cima do disco.
+  const SALTO = 0.03, SUAVE = 0.1;
+
+  // No robô, a mão puxa o rebatedor como uma mola criticamente amortecida, com força limitada.
   const OMEGA = 95, AMAX = 420;
 
   const limita = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -46,6 +51,14 @@
     });
   }
 
+  // Muda o comprimento da mesa, mantendo tudo no lugar proporcional.
+  function comprimento(e, novo) {
+    const k = novo / L;
+    L = novo;
+    e.disco.y *= k;
+    for (const b of e.bate) { b.y *= k; b.ay *= k; }
+  }
+
   // Área permitida ao centro do rebatedor: só a própria metade.
   function limites(lado) {
     return {
@@ -55,9 +68,21 @@
     };
   }
 
-  function moverRebatedor(b, lado, dt) {
+  function moverRebatedor(b, lado, dt, resta) {
     const q = limites(lado);
     const ax = limita(b.ax, q.x0, q.x1), ay = limita(b.ay, q.y0, q.y1);
+    if (b.direto) {
+      // Divide o caminho até o dedo pelos passos que faltam neste quadro.
+      let dx = (ax - b.x) / resta, dy = (ay - b.y) / resta;
+      const n = Math.hypot(dx, dy);
+      if (n > SALTO) { dx *= SALTO / n; dy *= SALTO / n; }
+      b.x += dx; b.y += dy;
+      // A velocidade que vale na batida é suavizada e tem teto, para o chute não virar loteria.
+      b.vx += (dx / dt - b.vx) * SUAVE; b.vy += (dy / dt - b.vy) * SUAVE;
+      const v = Math.hypot(b.vx, b.vy);
+      if (v > VMAX_BATE) { b.vx *= VMAX_BATE / v; b.vy *= VMAX_BATE / v; }
+      return;
+    }
     let fx = OMEGA * OMEGA * (ax - b.x) - 2 * OMEGA * b.vx;
     let fy = OMEGA * OMEGA * (ay - b.y) - 2 * OMEGA * b.vy;
     const f = Math.hypot(fx, fy);
@@ -80,7 +105,7 @@
   // O atrito de Coulomb na tangente troca velocidade por giro, e giro por velocidade.
   function colidir(d, nx, ny, outro, base, mu) {
     const ovx = outro ? outro.vx : 0, ovy = outro ? outro.vy : 0;
-    const inv = outro ? 1 / BATE.m : 0;
+    const inv = outro && !outro.direto ? 1 / BATE.m : 0;   // mão firme não recua
     const tx = -ny, ty = nx;
     const rvx = d.vx - ovx, rvy = d.vy - ovy;
     const vn = rvx * nx + rvy * ny;
@@ -159,31 +184,32 @@
     // O ar não sai perfeitamente igual de todos os furos: campo suave, varia no espaço e no tempo.
     d.vx += SOPRO * Math.sin(17 * d.y + 1.3 * e.t) * dt;
     d.vy += SOPRO * Math.sin(19 * d.x - 0.9 * e.t) * dt;
-    const n = Math.hypot(d.vx, d.vy);
-    if (n > VMAX_DISCO) { d.vx *= VMAX_DISCO / n; d.vy *= VMAX_DISCO / n; }
     d.giro *= 1 - FREIO_GIRO * dt;
     d.ang += d.giro * dt;
     d.x += d.vx * dt; d.y += d.vy * dt;
   }
 
   // Avança exatamente um PASSO. Os eventos (batidas, gol) se acumulam em e.eventos.
-  function passo(e) {
+  // resta: quantos passos faltam no quadro, contando este.
+  function passo(e, resta = 1) {
     const dt = PASSO, d = e.disco;
     e.t += dt;
-    moverRebatedor(e.bate[0], 0, dt);
-    moverRebatedor(e.bate[1], 1, dt);
+    moverRebatedor(e.bate[0], 0, dt, resta);
+    moverRebatedor(e.bate[1], 1, dt, resta);
     if (!d.ativo) return;
     deslizar(e, dt);
     paredes(e);
     rebatidas(e, 0);
     rebatidas(e, 1);
+    const n = Math.hypot(d.vx, d.vy);
+    if (n > VMAX_DISCO) { d.vx *= VMAX_DISCO / n; d.vy *= VMAX_DISCO / n; }
     if (d.y < -DISCO.r || d.y > L + DISCO.r) {
       d.ativo = false;
       e.eventos.push({ tipo: 'gol', lado: d.y < 0 ? 0 : 1, v: Math.hypot(d.vx, d.vy), x: d.x, y: d.y });
     }
   }
 
-  const Fisica = { W, L, GOL, GX0, GX1, DISCO, BATE, PASSO, VMAX_DISCO, VMAX_BATE, criar, sacar, passo, limites, limita };
+  const Fisica = { W, get L() { return L; }, GOL, GX0, GX1, DISCO, BATE, PASSO, VMAX_DISCO, VMAX_BATE, criar, comprimento, sacar, passo, limites, limita };
   if (typeof module !== 'undefined' && module.exports) module.exports = Fisica;
   else raiz.Fisica = Fisica;
 })(globalThis);

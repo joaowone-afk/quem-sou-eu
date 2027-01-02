@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const F = require('../fisica.js');
 const { Robo } = require('../robo.js');
 
-const longe = e => { e.bate[0].ax = e.bate[1].ax = 0.06; };
+const longe = e => { e.bate[0].ax = e.bate[1].ax = 0; };
 const rodar = (e, s, cada) => { for (let i = 0; i < s / F.PASSO; i++) { F.passo(e); cada?.(e); } };
 const energia = d => 0.5 * F.DISCO.m * (d.vx ** 2 + d.vy ** 2) + 0.5 * F.DISCO.I * d.giro ** 2;
 
@@ -68,10 +68,11 @@ test('disco na velocidade máxima não atravessa tabela nem rebatedor', () => {
 
 test('espremer o disco no canto não explode nem o expulsa da mesa', () => {
   const e = F.criar();
-  Object.assign(e.disco, { x: 0.05, y: 1.95 });
+  Object.assign(e.disco, { x: 0.1, y: 1.9 });
   Object.assign(e.bate[0], { ax: 0, ay: 2 });
   rodar(e, 2, ({ disco: d, bate: [b] }) => {
-    assert.ok(d.x > 0.03 && d.y < 1.97 && Number.isFinite(d.x + d.y + b.x + b.y));
+    if (d.x > F.GX0) return;             // escorregou pelo fundo até a boca do gol
+    assert.ok(d.x > 0.061 && d.y < 1.939 && Number.isFinite(d.x + d.y + b.x + b.y));
     assert.ok(Math.hypot(d.vx, d.vy) <= F.VMAX_DISCO + 1e-9);
   });
 });
@@ -83,6 +84,29 @@ test('chute reto no gol vale ponto para quem chutou', () => {
   rodar(e, 1);
   const gol = e.eventos.find(v => v.tipo === 'gol');
   assert.equal(gol?.lado, 0);
+});
+
+test('o rebatedor de quem joga chega ao dedo no mesmo quadro', () => {
+  const e = F.criar(), b = e.bate[0];
+  b.direto = true; b.ax = 0.7; b.ay = 1.5;
+  for (let n = 16; n; n--) F.passo(e, n);
+  assert.ok(Math.hypot(b.x - 0.7, b.y - 1.5) < 1e-9);
+});
+
+test('dedo pulando pela mesa não faz o disco escapar nem ficar dentro do rebatedor', () => {
+  const e = F.criar();
+  e.bate.forEach(b => { b.direto = true; });
+  F.sacar(e, 0);
+  for (let q = 0; q < 20000; q++) {
+    if (q % 5 === 0) for (const b of e.bate) { b.ax = Math.random(); b.ay = Math.random() * 2; }
+    for (let n = 16; n; n--) {
+      F.passo(e, n);
+      const d = e.disco;
+      if (!d.ativo) { F.sacar(e, q % 2); break; }
+      assert.ok(Number.isFinite(d.x + d.y) && d.x > 0.061 && d.x < 0.939 && d.y > -0.07 && d.y < 2.07);
+    }
+    e.eventos.length = 0;
+  }
 });
 
 function partida(n0, n1, segundos) {

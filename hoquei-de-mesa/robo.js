@@ -3,7 +3,7 @@
 (function (raiz) {
   'use strict';
   const F = typeof module !== 'undefined' && module.exports ? require('./fisica.js') : raiz.Fisica;
-  const { W, L, DISCO, BATE, limita } = F;
+  const { W, DISCO, BATE, limita } = F;
   const R = DISCO.r + BATE.r;
 
   const NIVEIS = {
@@ -29,13 +29,14 @@
       this.parado = 0;
       this.golpeando = 0;
       this.desvio = 0;
+      this.batendo = 0;
       this.vx = 0;
     }
 
     // Tudo é pensado como se o robô defendesse y = 0; o lado 0 é espelhado.
     mover(e, dt) {
       const vira = this.lado === 0, n = this.n, b = e.bate[this.lado], d = e.disco;
-      const px = x => vira ? W - x : x, py = y => vira ? L - y : y, s = vira ? -1 : 1;
+      const px = x => vira ? W - x : x, py = y => vira ? F.L - y : y, s = vira ? -1 : 1;
       const m = { x: px(b.x), y: py(b.y) };
       if (this.hx === undefined) { this.hx = m.x; this.hy = m.y; }
 
@@ -47,7 +48,7 @@
 
       let x, y, vel = n.mao;
       if (p.vy > 0) this.longe = true;
-      const meu = p.y < L / 2 + DISCO.r;
+      const meu = p.y < F.L / 2 + DISCO.r;
       this.parado = d.ativo && meu ? this.parado + dt : 0;
       this.golpeando = Math.max(0, this.golpeando - dt);
 
@@ -60,7 +61,7 @@
         this.vx = p.vx; this.longe = false;
         y = 0.17;
         const tt = Math.max(0, (p.y - y) / -p.vy);
-        x = limita(refletir(p.x + p.vx * tt) + this.desvio, 0.28, 0.72);
+        x = limita(refletir(p.x + p.vx * tt) + this.desvio, 0.3, 0.7);
       } else if (meu) {
         // Disco ao alcance: vai para trás dele e bate na direção do gol (ou de uma tabela).
         if (this.golpeando === 0) {
@@ -70,19 +71,30 @@
           this.mira = (sorte < 0.55 ? alvo : sorte < 0.78 ? -alvo : 2 * W - alvo) + (Math.random() - 0.5) * 4 * n.erro;
         }
         const fx = p.x + p.vx * 0.06, fy = p.y + p.vy * 0.06;
-        const dx = this.mira - fx, dy = L - fy, q = Math.hypot(dx, dy), ux = dx / q, uy = dy / q;
-        const atras = (m.x - fx) * ux + (m.y - fy) * uy;
-        const lado = Math.abs((m.x - fx) * -uy + (m.y - fy) * ux);
-        if (fy < 0.15 || this.parado > 3.5) {
-          // Encostado no fundo ou enrolado: cutuca vindo do lado do gol.
-          x = fx + Math.sin(e.t * 9) * 0.03; y = Math.max(BATE.r, fy - 0.02);
-          vel = n.golpe * 0.6;
-        } else if (atras < -R * 0.7 && lado < 0.035) {
-          x = fx + ux * 0.12; y = fy + uy * 0.12; vel = n.golpe;
+        const dx = this.mira - fx, dy = F.L - fy, q = Math.hypot(dx, dy);
+        // Ponto de onde bater, atrás do disco, sem sair da mesa.
+        const ax = limita(fx - dx / q * (R + 0.04), BATE.r, W - BATE.r);
+        const ay = Math.max(BATE.r, fy - dy / q * (R + 0.04));
+        const cx = fx - m.x, cy = fy - m.y, c = Math.hypot(cx, cy) || 1;
+        this.batendo = Math.max(0, this.batendo - dt);
+        if (this.parado > 4 && fy >= 0.24) {
+          x = fx; y = fy; vel = n.golpe;       // enrolou demais: vai direto no disco
+        } else if (fy < 0.24) {
+          // Encostado no fundo não dá para passar por trás: dá um toque e sai da frente.
+          const ciclo = e.t % 0.9, canto = fx < W / 2 ? 1 : -1;
+          if (ciclo < 0.3) { x = fx + canto * 0.05; y = fy; vel = n.golpe * 0.7; }
+          else { x = limita(fx + canto * 0.38, 0.3, 0.7); y = 0.3; }
+        } else if (this.batendo > 0 || (Math.hypot(m.x - ax, m.y - ay) < 0.03 && cy > 0.3 * c)) {
+          if (!this.batendo) this.batendo = 0.18;
+          x = fx + cx / c * 0.12; y = fy + cy / c * 0.12; vel = n.golpe;
         } else {
-          x = fx - ux * (R + 0.05); y = fy - uy * (R + 0.05);
-          // Se está na frente do disco, contorna para não fazer gol contra.
-          if (atras > -R * 0.4 && lado < R + 0.02) x = fx + (m.x >= fx ? 1 : -1) * (R + 0.04);
+          x = ax; y = ay;
+          // Se está na frente do disco, contorna (pelo lado com espaço) para não fazer gol contra.
+          if (m.y > fy - R * 0.5 && Math.abs(cx) < R + 0.02) {
+            const lado = Math.abs(fx - W / 2) > 0.2 ? Math.sign(W / 2 - fx) : m.x >= fx ? 1 : -1;
+            x = fx + lado * (R + 0.05);
+            if (Math.abs(cx) < R) y = Math.max(m.y, fy);
+          }
         }
       } else {
         x = W / 2 + (p.x - W / 2) * 0.45; y = 0.24;
@@ -91,7 +103,7 @@
       const ex = x - this.hx, ey = y - this.hy, c = Math.hypot(ex, ey), anda = vel * dt;
       const k = c > anda ? anda / c : 1;
       this.hx = limita(this.hx + ex * k, BATE.r, W - BATE.r);
-      this.hy = limita(this.hy + ey * k, BATE.r, L / 2 - BATE.r);
+      this.hy = limita(this.hy + ey * k, BATE.r, F.L / 2 - BATE.r);
       b.ax = px(this.hx); b.ay = py(this.hy);
     }
   }
