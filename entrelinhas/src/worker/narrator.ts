@@ -2,12 +2,12 @@ import Anthropic from '@anthropic-ai/sdk';
 import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
 import * as z from 'zod/v4';
 import { HAND_SIZE, isCard } from '../engine/deck';
-import { STYLES, type Style } from '../engine/types';
-import { buildPrompt, SYSTEM } from './prompt';
+import { STYLES } from '../engine/types';
+import { CLUE_MAX } from '../engine/game';
+import { buildPrompt, checkClue, chooseStyle, SYSTEM, type ClueReply, type ClueRequest } from '../engine/prompt';
 import type { Env } from './index';
 
 const DEFAULT_MODEL = 'claude-opus-5-6';
-const CLUE_MAX = 120;
 
 export const clueRequest = z.object({
   hand: z.array(z.string().refine(isCard)).length(HAND_SIZE).refine((h) => new Set(h).size === h.length),
@@ -17,8 +17,6 @@ export const clueRequest = z.object({
   recentClues: z.array(z.string().max(CLUE_MAX)).max(12),
   recentStyles: z.array(z.enum(STYLES)).max(12),
 });
-export type ClueRequest = z.infer<typeof clueRequest>;
-export interface ClueReply { card: string; clue: string; style: Style; reading: string }
 
 const answer = z.object({
   imagem: z.enum(['1', '2', '3', '4', '5', '6']).describe('Número da imagem escolhida'),
@@ -28,23 +26,6 @@ const answer = z.object({
 
 export class AiFailure extends Error {
   constructor(readonly code: string, message: string, readonly status: number) { super(message); }
-}
-
-/** No estilo "variado", sorteia entre os estilos que não apareceram nas últimas rodadas. */
-export function chooseStyle(req: Pick<ClueRequest, 'style' | 'recentStyles'>, random = Math.random): Style {
-  if (req.style !== 'variado') return req.style;
-  const recent = req.recentStyles.slice(-3), fresh = STYLES.filter((s) => !recent.includes(s));
-  return fresh[Math.floor(random() * fresh.length)];
-}
-
-const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
-
-/** Limpa a pista e recusa as que quebram as regras do jogo. */
-export function checkClue(text: string, recent: string[]): string | null {
-  const clue = text.replace(/\s+/g, ' ').trim().replace(/^["“'](.*)["”']$/, '$1').trim();
-  if (!clue || clue.length > CLUE_MAX) return null;
-  if (/\b(carta|imagem|figura)s?\s*(n[º°o.]*\s*)?\d/i.test(clue)) return null;
-  return recent.some((r) => plain(r) === plain(clue)) ? null : clue;
 }
 
 function toBase64(buf: ArrayBuffer) {

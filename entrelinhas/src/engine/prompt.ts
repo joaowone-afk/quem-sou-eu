@@ -1,5 +1,8 @@
-import type { Difficulty, Style } from '../engine/types';
-import type { ClueRequest } from './narrator';
+import { CLUE_MAX } from './game';
+import { STYLES, type Difficulty, type Style, type StyleChoice } from './types';
+
+export interface ClueRequest { hand: string[]; difficulty: Difficulty; style: StyleChoice; players: number; recentClues: string[]; recentStyles: Style[] }
+export interface ClueReply { card: string; clue: string; style: Style; reading: string }
 
 export const SYSTEM = `Você é o narrador de ENTRELINHAS, um jogo de mesa de interpretação de imagens jogado em português do Brasil.
 
@@ -44,4 +47,21 @@ Dificuldade: ${DIFFICULTY[req.difficulty]}
 Estilo: ${STYLE[style]}${recent}
 
 Escolha uma imagem e crie a pista, com no máximo 90 caracteres.`;
+}
+
+/** No estilo "variado", sorteia entre os estilos que não apareceram nas últimas rodadas. */
+export function chooseStyle(req: Pick<ClueRequest, 'style' | 'recentStyles'>, random = Math.random): Style {
+  if (req.style !== 'variado') return req.style;
+  const recent = req.recentStyles.slice(-3), fresh = STYLES.filter((s) => !recent.includes(s));
+  return fresh[Math.floor(random() * fresh.length)];
+}
+
+const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+
+/** Limpa a pista e recusa as que quebram as regras do jogo. */
+export function checkClue(text: string, recent: string[]): string | null {
+  const clue = text.replace(/\s+/g, ' ').trim().replace(/^["“'](.*)["”']$/, '$1').trim();
+  if (!clue || clue.length > CLUE_MAX) return null;
+  if (/\b(carta|imagem|figura)s?\s*(n[º°o.]*\s*)?\d/i.test(clue)) return null;
+  return recent.some((r) => plain(r) === plain(clue)) ? null : clue;
 }

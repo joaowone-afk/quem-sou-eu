@@ -5,7 +5,7 @@ import { aiStatus, type AiStatus } from '../lib/ai';
 import { AVATARS, avatarSrc, COLORS, DIFFICULTIES, MODES, STYLE_CHOICES } from '../lib/look';
 import { store, type Settings, type Setup } from '../lib/storage';
 import { Avatar, Button, Choice, Icon, IconButton, Sheet, Stepper } from '../components/ui';
-import { AiNotice } from './Settings';
+import { AiCost, AiNotice } from './Settings';
 
 const fresh = (i: number): PlayerSetup => ({ name: '', avatar: AVATARS[i].id, color: COLORS[i].value });
 const DEFAULT: MatchConfig = { narrator: 'human', aiRounds: [], rounds: null, difficulty: 'medio', style: 'variado' };
@@ -48,7 +48,9 @@ export function SetupScreen({ onBack, onStart, settings }: { onBack: () => void;
     <main className="page">
       <header className="bar-top"><IconButton icon="back" label="Voltar aos jogadores" onClick={() => setStep('players')} /><h1>A partida</h1></header>
       <section><Choice name="narrador" legend="Quem narra" options={MODES} value={config.narrator} onChange={(narrator) => set({ narrator })} /></section>
+      {usesAi && !ai && <p role="status">Procurando a IA…</p>}
       {usesAi && ai && !ai.configured && <AiNotice />}
+      {usesAi && ai?.viaClaude && <AiCost />}
       {usesAi && ai?.configured && (
         <section>
           {config.narrator === 'custom' && (

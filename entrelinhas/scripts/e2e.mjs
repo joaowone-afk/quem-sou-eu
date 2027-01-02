@@ -30,9 +30,25 @@ const browser = await pw.chromium.launch();
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 }, SMALL = { ...PHONE, viewport: { width: 320, height: 568 } }, TABLET = { ...PHONE, viewport: { width: 820, height: 1180 } }, DESK = { viewport: { width: 1280, height: 800 } };
 const NAMES = ['Ana', 'Bento', 'Clara', 'Davi', 'Elis', 'Fábio', 'Gabi', 'Heitor'];
 
-async function game({ n, mode = 'Narrador humano', rounds, base, view, shots, calm = true, ai = false, code, hiccup }) {
+async function game({ n, mode = 'Narrador humano', rounds, base, view, shots, calm = true, ai = false, code, hiccup, claude }) {
   const ctx = await browser.newContext(view), pg = await ctx.newPage(), errors = [], log = { n, mode, turns: 0 };
   pg.setDefaultTimeout(6000);
+  let asked = 0; // imita o Claude que o claude.ai oferece à página
+  if (claude) {
+    await pg.exposeFunction('__pergunta', (prompt, hashes, max) => {
+      ok(max < 6 ? hashes.length === max : hashes.length === 6 && hashes.every((h) => real.has(h)), 'o Claude não recebeu as imagens reais');
+      ok(prompt.includes('ENTRELINHAS') && prompt.includes('JSON'), 'instruções incompletas');
+      if (hiccup && ++asked === 1) return null;
+      return { imagem: (++asked % 6) + 1, leitura: 'Resposta simulada de teste.', pista: `Pista simulada de teste ${asked}` };
+    });
+    await pg.addInitScript((max) => {
+      const json = async (prompt, { images }) => {
+        const hashes = await Promise.all(images.map(async (b) => [...new Uint8Array(await crypto.subtle.digest('SHA-1', await b.arrayBuffer()))].map((x) => x.toString(16).padStart(2, '0')).join('')));
+        const r = await window.__pergunta(prompt, hashes, max); if (!r) throw { code: 'rate_limited', message: 'x' }; return r;
+      };
+      window.claude = { use: async () => ({ json, limits: async () => ({ images: { maxCount: max } }) }) };
+    }, claude);
+  }
   pg.on('pageerror', (e) => errors.push(String(e))); pg.on('console', (m) => m.type() === 'error' && !/503|502|401/.test(m.text()) && errors.push(m.text()));
   const shot = async (s) => { if (shots) { await pg.waitForTimeout(calm ? 120 : 900); await pg.screenshot({ path: `${OUT}/${shots}-${s}.png` }); } };
   const btn = (name) => pg.getByRole('button', { name, exact: typeof name === 'string' });
@@ -114,6 +130,7 @@ try {
     { n: 5, base: plain, view: DESK, rounds: 2, shots: 'desktop' }, { n: 6, base: plain, view: TABLET, mode: 'Narrador IA', rounds: 2, shots: 'tablet' }, { n: 7, base: plain, view: PHONE, rounds: 2 }, { n: 8, base: plain, view: PHONE, rounds: 2, shots: 'oito' },
     { n: 3, ...ai, view: PHONE, mode: 'Narrador IA', rounds: 2, shots: 'ia' }, { n: 8, ...ai, view: SMALL, mode: 'Alternar', rounds: 2, shots: 'ia-oito' }, { n: 5, ...ai, view: PHONE, mode: 'Escolher rodadas', rounds: 2 },
     { n: 4, ...ai, view: PHONE, mode: 'Narrador IA', rounds: 1, shots: 'erro', hiccup: 'retry' }, { n: 6, ...ai, view: PHONE, mode: 'Narrador IA', rounds: 1, hiccup: 'human' },
+    { n: 3, base: plain, ai: true, claude: 6, view: PHONE, mode: 'Narrador IA', rounds: 2, shots: 'claude' }, { n: 5, base: plain, ai: true, claude: 2, view: PHONE, mode: 'Alternar', rounds: 2, hiccup: 'retry' },
   ];
   const only = process.argv.slice(2), queue = jobs.filter((j) => !only.length || only.includes(j.shots ?? ''));
   await Promise.all(Array.from({ length: 5 }, async () => { for (let j; (j = queue.shift()); ) { try { console.log('ok  ', await game(j)); } catch (e) { code = 1; console.log('FALHA', j.n, j.mode ?? '', j.shots ?? '', e.message.split('\n').slice(0, 6).join(' | ')); } } }));

@@ -16,7 +16,11 @@ Para jogar pelo celular na mesma rede, abra `http://IP-DO-COMPUTADOR:8788`. Com 
 
 ## Configurar o Narrador IA
 
-O Narrador IA olha as ilustrações de verdade: o servidor envia as seis imagens da mão dele a um modelo de visão da Anthropic, que escolhe uma em segredo e escreve a pista. A chave fica só no servidor. Sem chave, o jogo avisa que o recurso precisa ser configurado e oferece o narrador humano. Ele nunca inventa uma resposta.
+O Narrador IA olha as ilustrações de verdade: as seis imagens da mão dele vão para um modelo de visão da Anthropic, que escolhe uma em segredo e escreve a pista. Sem IA disponível, o jogo avisa que o recurso precisa ser configurado e oferece o narrador humano. Ele nunca inventa uma resposta.
+
+**Dentro do claude.ai** (jogo aberto como artifact) não é preciso chave: a página pede a pista ao Claude pela conta de quem está jogando, com a permissão dessa pessoa (`src/client/lib/claude.ts`). O artifact precisa declarar a capacidade `sample` com `images: true`.
+
+**Em um site próprio**, configure o servidor:
 
 1. Crie uma chave em <https://platform.claude.com>. O uso é cobrado na sua conta.
 2. No seu computador: copie `.dev.vars.example` para `.dev.vars` e preencha `ANTHROPIC_API_KEY`.

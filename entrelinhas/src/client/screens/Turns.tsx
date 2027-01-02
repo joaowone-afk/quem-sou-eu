@@ -81,11 +81,11 @@ export function AiTurn({ match, dispatch, code }: { match: Match; dispatch: (a: 
       {error ? <>
         <h1>{error.code === 'not_configured' ? 'O Narrador IA precisa ser configurado' : 'A pista não veio'}</h1>
         <p>{error.message}</p>
-        <Button onClick={() => setTries((t) => t + 1)}>Tentar de novo</Button>
+        {error.code !== 'not_granted' && <Button onClick={() => setTries((t) => t + 1)}>Tentar de novo</Button>}
         <Button kind="soft" onClick={() => dispatch({ type: 'aiToHuman' })}>{next.name} narra esta rodada</Button>
       </> : <>
         <h1>O Narrador IA está olhando as cartas</h1>
-        <p>Ele escolhe uma ilustração em segredo e procura as palavras certas. Pode levar alguns segundos.</p>
+        <p>Ele escolhe uma ilustração em segredo e procura as palavras certas. Pode levar até um minuto.</p>
       </>}
     </section>
   );

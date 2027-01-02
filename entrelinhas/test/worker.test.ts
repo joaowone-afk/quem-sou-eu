@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
 import worker from '../src/worker/index';
-import { checkClue, chooseStyle } from '../src/worker/narrator';
+import { checkClue, chooseStyle } from '../src/engine/prompt';
 import { STYLES } from '../src/engine/types';
 import { mockApi } from './mock-api.mjs';
 

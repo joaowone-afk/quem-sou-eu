@@ -10,9 +10,11 @@ export const Toggle = ({ id, label, hint, on, onChange }: { id: string; label: s
 export const AiNotice = () => (
   <div className="notice" role="status">
     <b>O Narrador IA precisa ser configurado</b>
-    <p>Quem publicou o jogo precisa cadastrar uma chave de API no servidor. O passo a passo está no arquivo README do projeto. Enquanto isso, joguem com narrador humano.</p>
+    <p>Aqui o jogo não encontrou uma IA para usar. Abra-o dentro do Claude ou, no site próprio, cadastre uma chave de API no servidor (o README explica como). Enquanto isso, joguem com narrador humano.</p>
   </div>
 );
+
+export const AiCost = () => <p>As pistas são criadas pelo Claude e usam o limite da conta aberta neste aparelho. Na primeira vez, ele pede permissão.</p>;
 
 export function SettingsScreen({ value, onChange, onBack, hasMatch, onForget }: { value: Settings; onChange: (s: Settings) => void; onBack: () => void; hasMatch: boolean; onForget: () => void }) {
   const [ai, setAi] = useState<AiStatus | null>(null);
@@ -27,7 +29,7 @@ export function SettingsScreen({ value, onChange, onBack, hasMatch, onForget }: 
       </section>
       <section>
         <h2>Narrador IA</h2>
-        {ai === null ? <p>Verificando o servidor…</p> : ai.configured ? <p className="ok">Configurado e pronto para narrar.</p> : <AiNotice />}
+        {ai === null ? <p>Procurando a IA…</p> : ai.configured ? <><p className="ok">Pronto para narrar.</p>{ai.viaClaude && <AiCost />}</> : <AiNotice />}
         {ai?.needsCode && <label className="field" htmlFor="codigo">Código de acesso da IA<input id="codigo" type="password" autoComplete="off" value={value.aiCode} onChange={(e) => set({ aiCode: e.target.value })} /></label>}
       </section>
       {hasMatch && <section><h2>Partida salva</h2><p>Há uma partida guardada neste aparelho.</p><Button kind="line" onClick={onForget}>Apagar partida salva</Button></section>}
