@@ -1,6 +1,8 @@
 # 🎭 QUEM SOU EU?
 
 > Este repositório também tem o **[VIRA O DISCO](vira-o-disco/)**, um jogo de linha do tempo musical com deploy próprio.
+>
+> E o **[ROTAS & DESTINOS](rotas-e-destinos/)**, um jogo de tabuleiro de ferrovias para 2 a 5 jogadores no mesmo aparelho ou contra bots.
 
 Jogo de festa **multiplayer online e em tempo real** para celulares. Uma pessoa cria a sala (HOST), compartilha o **link** ou o **QR Code**, e cada amigo entra pelo próprio celular. Cada jogador recebe um personagem secreto, coloca o celular na testa e faz perguntas de **SIM** ou **NÃO** até descobrir quem é.
 
