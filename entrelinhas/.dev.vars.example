@@ -1,0 +1,4 @@
+# Copie para .dev.vars (que não vai para o Git) e preencha para usar o Narrador IA no seu computador.
+ANTHROPIC_API_KEY=
+# Opcional: código que os jogadores precisam informar para usar a IA.
+# AI_ACCESS_CODE=

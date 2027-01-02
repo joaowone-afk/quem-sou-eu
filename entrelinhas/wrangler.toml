@@ -1,0 +1,19 @@
+name = "entrelinhas"
+main = "src/worker/index.ts"
+compatibility_date = "2026-06-01"
+
+[assets]
+directory = "dist"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+run_worker_first = ["/api/*"]
+
+# Modelo de visão usado pelo Narrador IA.
+[vars]
+ANTHROPIC_MODEL = "claude-opus-5-6"
+
+# No máximo 12 pistas por minuto por endereço IP.
+[[ratelimits]]
+name = "AI_LIMIT"
+namespace_id = "7301"
+simple = { limit = 12, period = 60 }

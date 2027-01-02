@@ -1,0 +1,1 @@
+{ "name": "Entrelinhas", "short_name": "Entrelinhas", "lang": "pt-BR", "start_url": "./", "display": "standalone", "orientation": "any", "background_color": "#0d3a40", "theme_color": "#0d3a40", "icons": [{ "src": "./art/icon.png", "sizes": "512x512", "type": "image/png" }] }

@@ -1,6 +1,6 @@
 # 🎭 QUEM SOU EU?
 
-> Este repositório também tem o **[VIRA O DISCO](vira-o-disco/)**, um jogo de linha do tempo musical com deploy próprio.
+> Este repositório também tem o **[VIRA O DISCO](vira-o-disco/)**, um jogo de linha do tempo musical, e o **[ENTRELINHAS](entrelinhas/)**, um jogo de pistas e imagens. Cada um tem deploy próprio.
 
 Jogo de festa **multiplayer online e em tempo real** para celulares. Uma pessoa cria a sala (HOST), compartilha o **link** ou o **QR Code**, e cada amigo entra pelo próprio celular. Cada jogador recebe um personagem secreto, coloca o celular na testa e faz perguntas de **SIM** ou **NÃO** até descobrir quem é.
 

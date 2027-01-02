@@ -1,0 +1,36 @@
+import { useEffect, useState } from 'react';
+import { aiStatus, type AiStatus } from '../lib/ai';
+import type { Settings } from '../lib/storage';
+import { Button, IconButton } from '../components/ui';
+
+export const Toggle = ({ id, label, hint, on, onChange }: { id: string; label: string; hint?: string; on: boolean; onChange: (v: boolean) => void }) => (
+  <label className="toggle" htmlFor={id}><span><b>{label}</b>{hint && <small>{hint}</small>}</span><input id={id} type="checkbox" role="switch" checked={on} onChange={(e) => onChange(e.target.checked)} /></label>
+);
+
+export const AiNotice = () => (
+  <div className="notice" role="status">
+    <b>O Narrador IA precisa ser configurado</b>
+    <p>Quem publicou o jogo precisa cadastrar uma chave de API no servidor. O passo a passo está no arquivo README do projeto. Enquanto isso, joguem com narrador humano.</p>
+  </div>
+);
+
+export function SettingsScreen({ value, onChange, onBack, hasMatch, onForget }: { value: Settings; onChange: (s: Settings) => void; onBack: () => void; hasMatch: boolean; onForget: () => void }) {
+  const [ai, setAi] = useState<AiStatus | null>(null);
+  useEffect(() => { void aiStatus().then(setAi); }, []);
+  const set = (p: Partial<Settings>) => onChange({ ...value, ...p });
+  return (
+    <main className="page">
+      <header className="bar-top"><IconButton icon="back" label="Voltar" onClick={onBack} /><h1>Configurações</h1></header>
+      <section>
+        <Toggle id="som" label="Efeitos sonoros" on={value.sound} onChange={(sound) => set({ sound })} />
+        <Toggle id="calmo" label="Reduzir animações" hint="As peças e as cartas mudam de lugar sem movimento." on={value.calm} onChange={(calm) => set({ calm })} />
+      </section>
+      <section>
+        <h2>Narrador IA</h2>
+        {ai === null ? <p>Verificando o servidor…</p> : ai.configured ? <p className="ok">Configurado e pronto para narrar.</p> : <AiNotice />}
+        {ai?.needsCode && <label className="field" htmlFor="codigo">Código de acesso da IA<input id="codigo" type="password" autoComplete="off" value={value.aiCode} onChange={(e) => set({ aiCode: e.target.value })} /></label>}
+      </section>
+      {hasMatch && <section><h2>Partida salva</h2><p>Há uma partida guardada neste aparelho.</p><Button kind="line" onClick={onForget}>Apagar partida salva</Button></section>}
+    </main>
+  );
+}
