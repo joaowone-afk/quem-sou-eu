@@ -1,0 +1,33 @@
+{
+  "name": "imperio",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "IMPÉRIO: O Jogo dos Milionários — jogo de tabuleiro imobiliário em 3D (React + Three.js)",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "vite build",
+    "build:single": "vite build --mode single",
+    "preview": "vite preview --host",
+    "test": "vitest run",
+    "test:e2e": "node scripts/e2e.mjs",
+    "simulate": "node scripts/simulate.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@fontsource-variable/figtree": "^6.0.1",
+    "@fontsource/bungee": "^6.0.3",
+    "lucide": "^1.98.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^6.4.0",
+    "vite": "^8.4.6",
+    "vite-plugin-singlefile": "^2.3.4",
+    "vitest": "^5.1.2"
+  }
+}
