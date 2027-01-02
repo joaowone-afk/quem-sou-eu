@@ -92,11 +92,6 @@ game('🔊', 'Som misterioso', 'Imite só com SONS, sem palavras. A dupla adivin
   rounds: 4, tip: 'Imite este som:', show: secret
 }));
 
-game('🎬', 'Filme de emojis', 'Descreva a cena sem dizer as palavras que você vê. A dupla acha.', 50, done => guess(done, {
-  items: ['🦈 🏖️ 😱', '👻 🏚️ 🔦', '🚀 👽 🌕', '🐶 🎒 🗺️', '👑 🐉 🏰', '🏴‍☠️ 🦜 💰', '🕵️ 💎 🌃', '🧙 🪄 📚', '🤖 ❤️ 🌱', '⛷️ 🏔️ ☃️', '🍳 🐭 🇫🇷', '🚗 💨 🏁'],
-  options: 6, tip: 'Conte esta história sem citar os desenhos:', show: secret, cols: 2, w: 150
-}));
-
 game('🌈', 'Categoria relâmpago', 'Digam nomes revezando e toquem ao falar. A dupla não pode travar!', 40, (done, L) => {
   const TOPICS = ['Frutas', 'Animais', 'Países', 'Marcas de carro', 'Cores', 'Times de futebol', 'Comidas de festa', 'Profissões', 'Coisas de cozinha', 'Cidades do Brasil'];
   const ok = score(10 + L * 2, done, 'Respostas');
@@ -111,23 +106,4 @@ game('🌈', 'Categoria relâmpago', 'Digam nomes revezando e toquem ao falar. A
   paint();
 });
 
-game('🔗', 'Intruso em comum', 'Cada um vê 4 figuras. Só UMA aparece para os dois: achem juntos!', 40, done => {
-  const PICS = ['🐙', '🌵', '🚀', '🎸', '🍕', '⚽', '👑', '🐝', '🌙', '🎈', '🍄', '⚓', '🔔', '🦀', '🎲', '🧲', '🪁', '🥥', '🎯', '🧩'];
-  const ok = score(4, done, 'Achados'), miss = strikes(3, done);
-  const next = () => {
-    wipe();
-    const p = sample(PICS, 11), same = p[0], mine = [shuffle([same, ...p.slice(1, 6)]), shuffle([same, ...p.slice(6, 11)])];
-    let picked = [false, false];
-    both((z, n) => {
-      say(z, 'Descrevam o que veem e toquem no que é igual');
-      grid(z, 3, mine[n], (i, b) => {
-        if (mine[n][i] !== same) return miss();
-        picked[n] = true; b.classList.add('on'); good(n);
-        if (picked[0] && picked[1]) { freeze(); if (ok() < 4) later(next, 300); }
-      }, { h: 'min(66px,9vh)' });
-    });
-    ok(0);
-  };
-  next();
-});
 }

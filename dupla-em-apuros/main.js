@@ -1,6 +1,7 @@
 /* Menu, maratona e relógio. */
 let run = null;
-const LAP = 8;
+const LAP = 6;
+const deckFor = side => shuffle(range(GAMES.length).filter(i => GAMES[i].side === side));
 const level = () => run.solo !== null ? 0 : Math.min(3, Math.floor(run.played / LAP));
 function hud() {
   $('#lives').textContent = run.solo !== null ? 'treino' : '❤'.repeat(run.lives);
@@ -25,8 +26,9 @@ function skip() {
 /* A fase só começa quando os dois confirmam. */
 function intro(note = '') {
   clearAll(); hud(); unsure();
-  if (!run.queue.length) run.queue = shuffle(range(GAMES.length));
+  if (!run.queue.length) run.queue = deckFor(run.side);
   const g = GAMES[run.queue[0]], ready = [false, false], L = level();
+  $('#game').classList.toggle('side', g.side);
   both((z, p) => {
     if (note) say(z, note);
     el(z, 'h2', '', `${g.icon} ${g.name}`);
@@ -41,7 +43,7 @@ function intro(note = '') {
 
 function play(g, L) {
   clearAll();
-  const id = round, total = g.time * Math.pow(.9, L);
+  const id = round, total = g.time * Math.pow(g.side ? .95 : .9, L);
   let left = total, over = false;
   const done = ok => {
     if (id !== round || over) return;
@@ -71,26 +73,29 @@ function play(g, L) {
   requestAnimationFrame(clock);
 }
 
-const readBest = () => { try { return +localStorage.getItem('apuros-best') || 0; } catch { return 0; } };
+const bestKey = side => side ? 'apuros-desafios' : 'apuros-best';
+const readBest = side => { try { return +localStorage.getItem(bestKey(side)) || 0; } catch { return 0; } };
 function finish() {
-  const best = readBest();
-  try { if (run.score > best) localStorage.setItem('apuros-best', run.score); } catch {}
+  const best = readBest(run.side);
+  lastSide = run.side;
+  try { if (run.score > best) localStorage.setItem(bestKey(run.side), run.score); } catch {}
   clearAll();
   $('#endTitle').textContent = best && run.score > best ? 'Novo recorde! 🏆' : 'Fim da maratona';
   $('#endText').textContent = `Vocês venceram ${run.score} ${run.score === 1 ? 'minigame' : 'minigames'} juntos.`;
   run = null;
   $('#end').hidden = false;
 }
-function start(solo = null) {
-  run = { lives: 3, score: 0, played: 0, queue: solo === null ? [] : [solo], solo };
+let lastSide = true;
+function start(solo = null, side = false) {
+  run = { v: 2, side, lives: 3, score: 0, played: 0, queue: solo === null ? [] : [solo], solo };
   $('#menu').hidden = $('#end').hidden = true;
   navigator.wakeLock?.request('screen').catch(() => {});
   intro();
 }
 function toMenu() {
   clearAll(); run = null;
-  const best = readBest();
-  $('#best').textContent = best ? `Recorde: ${best}` : '';
+  $('#game').classList.remove('side');
+  for (const [id, side] of [['#best', false], ['#bestSide', true]]) { const b = readBest(side); $(id).textContent = b ? ` Recorde: ${b}.` : ''; }
   $('#end').hidden = true; $('#menu').hidden = false;
 }
 function fit() {
@@ -107,8 +112,9 @@ for (const [id, title] of Object.entries(CATS)) {
   GAMES.forEach((g, i) => { if (g.cat === id) el(box, 'button', '', `${g.icon} ${g.name}`).onclick = () => start(i); });
 }
 $('#skip').addEventListener('pointerdown', e => { e.preventDefault(); skip(); });
-$('#start').onclick = () => start();
-$('#again').onclick = () => start();
+$('#start').onclick = () => start(null, false);
+$('#startSide').onclick = () => start(null, true);
+$('#again').onclick = () => start(null, lastSide);
 $('#back').onclick = $('#quit').onclick = toMenu;
 addEventListener('resize', fit);
 addEventListener('contextmenu', e => e.preventDefault());
@@ -116,7 +122,7 @@ for (const type of ['keydown', 'keyup']) addEventListener(type, e => { if (!e.re
 
 function boot(saved) {
   fit(); toMenu();
-  if (saved?.run) { run = saved.run; $('#menu').hidden = true; intro('Continuando de onde pararam.'); }
+  if (saved?.run?.v === 2) { run = saved.run; $('#menu').hidden = true; intro('Continuando de onde pararam.'); }
 }
 window.claude?.hot?.snapshot?.(() => ({ run }));
 window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data);

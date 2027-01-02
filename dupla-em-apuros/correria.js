@@ -87,27 +87,6 @@ game('♻️', 'Reciclagem', 'Cada um tem só duas lixeiras. Não é sua? Passe 
   add(); add(); paint();
 });
 
-game('🍕', 'Pizzaria', 'Um lê o pedido; cada um tem metade dos ingredientes. Montem na ordem!', 45, (done, L) => {
-  const ING = ['🍅', '🧀', '🍄', '🫒', '🌽', '🧅', '🥓', '🌿'], ok = score(3, done, 'Pizzas');
-  const pantry = shuffle(ING);
-  let order = [], at = 0, reader = rand(2), views;
-  views = both((z, p) => {
-    const t = code(z, ''), made = code(z, '');
-    const buttons = grid(z, 4, pantry.slice(p * 4, p * 4 + 4), i => {
-      if (pantry[p * 4 + i] !== order[at]) { bad(); at = 0; }
-      else good(++at);
-      views.forEach(v => v.made.textContent = '🫓 ' + order.slice(0, at).join(''));
-      if (at === order.length) { freeze(); if (ok() < 3) later(() => { views.forEach(v => v.buttons.forEach(b => b.disabled = false)); next(); }, 500); }
-    });
-    return { t, made, buttons };
-  });
-  function next() {
-    order = range(4 + Math.min(L, 2)).map(() => pick(ING)); at = 0; reader = 1 - reader;
-    views.forEach((v, p) => { v.t.textContent = p === reader ? `Pedido: ${order.join('')}` : 'Escute o pedido…'; v.made.textContent = '🫓'; });
-  }
-  next();
-});
-
 game('➕', 'Conta combinada', 'Escolham um número cada um para somar a meta. Acertem 5.', 35, (done, L) => {
   const ok = score(5, done, 'Contas');
   const next = () => {
@@ -124,30 +103,6 @@ game('➕', 'Conta combinada', 'Escolham um número cada um para somar a meta. A
     ok(0);
   };
   next();
-});
-
-game('🪧', 'Regra do outro', 'A SUA regra aparece na tela da dupla. Perguntem e respondam rápido!', 40, (done, L) => {
-  const SHAPES = ['●', '■', '▲'], INK = ['#e11d48', '#2563eb', '#16a34a'], NAMES = ['VERMELHO', 'AZUL', 'VERDE'], SHAPE_NAMES = ['BOLA', 'QUADRADO', 'TRIÂNGULO'];
-  const ok = score(12 + L * 3, done, 'Acertos'), miss = strikes(4, done);
-  const cards = [0, 1].map(() => ({}));
-  const views = [], rules = [];
-  const deal = p => {
-    const c = cards[p];
-    c.color = rand(3); c.shape = rand(3); c.byColor = Math.random() < .5; c.target = rand(3);
-    if (Math.random() < .5) c[c.byColor ? 'color' : 'shape'] = c.target;
-    views[p].textContent = SHAPES[c.shape]; views[p].style.color = INK[c.color];
-    rules[1 - p].textContent = `Regra da dupla: é ${(c.byColor ? NAMES : SHAPE_NAMES)[c.target]}?`;
-  };
-  both((z, p) => {
-    rules[p] = say(z, '');
-    views[p] = code(z, ''); views[p].style.cssText = 'font-size:4rem;background:#fff;border-radius:18px;padding:0 24px';
-    grid(z, 2, ['✅ Sim', '❌ Não'], i => {
-      const c = cards[p], yes = (c.byColor ? c.color : c.shape) === c.target;
-      if (yes === (i === 0)) { good(2); ok(); } else miss();
-      deal(p);
-    }, { w: 140 });
-  });
-  deal(0); deal(1);
 });
 
 game('🚒', 'Bombeiros', 'Um bombeia água; o outro apaga o fogo. Os papéis trocam!', 40, (done, L) => {

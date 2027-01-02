@@ -119,5 +119,6 @@ function segDist(p, a, b) {
   return Math.hypot(p.x - a.x - t * dx, p.y - a.y - t * dy);
 }
 
-/* Registro: game(categoria, ícone, nome, instrução, segundos, função(done, L)). */
-function category(id, title) { CATS[id] = title; return (icon, name, how, time, run) => GAMES.push({ cat: id, icon, name, how, time, run }); }
+/* Registro. side = jogado lado a lado, com a tela dividida em esquerda e direita.
+    game(categoria, ícone, nome, instrução, segundos, função(done, L)). */
+function category(id, title, side = false) { CATS[id] = title; return (icon, name, how, time, run) => GAMES.push({ side, cat: id, icon, name, how, time, run }); }

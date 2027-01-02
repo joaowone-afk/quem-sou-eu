@@ -42,38 +42,6 @@ game('🚦', 'Luzes em sequência', 'A sequência pisca nos dois lados. Repitam 
   play();
 });
 
-game('🛒', 'Lista de compras', 'Decore sua lista. Depois você compra a da sua DUPLA: perguntem!', 45, (done, L) => {
-  const GOODS = ['🍞', '🥛', '🥚', '🧀', '🍅', '🥕', '🍌', '🍫', '🧼', '🧻', '🐟', '🥩'];
-  const size = 3 + Math.min(L, 2), lists = [sample(GOODS, size), sample(GOODS, size)];
-  const ok = score(size * 2, done, 'No carrinho'), miss = strikes(4, done);
-  const views = both((z, p) => [say(z, 'Decore a SUA lista:'), code(z, lists[p].join(''))]);
-  later(() => {
-    views.flat().forEach(v => v.remove());
-    both((z, p) => {
-      say(z, 'Compre a lista da sua dupla');
-      const need = new Set(lists[1 - p]);
-      grid(z, 4, GOODS, (i, b) => {
-        b.disabled = true;
-        if (need.has(GOODS[i])) { b.classList.add('on'); good(); ok(); } else { b.classList.add('off'); miss(); }
-      });
-    });
-  }, 4500);
-});
-
-game('🎒', 'Memória emprestada', 'Um decora os objetos e dita de cabeça; o outro pega na prateleira.', 40, (done, L) => {
-  const all = sample(PICS, 12), want = all.slice().sort(() => Math.random() - .5).slice(0, 5 + Math.min(L, 2));
-  const s = rand(2), ok = score(want.length, done, 'Objetos'), miss = strikes(4, done);
-  const view = [say(zones[s], 'Decore! Some em 6 segundos.'), code(zones[s], want.join(''))];
-  say(zones[1 - s], 'Espere a dupla decorar…');
-  later(() => {
-    view.forEach(v => v.remove()); say(zones[s], 'Agora dite de cabeça!');
-    grid(zones[1 - s], 4, all, (i, b) => {
-      b.disabled = true;
-      if (want.includes(all[i])) { b.classList.add('on'); good(); ok(); } else { b.classList.add('off'); miss(); }
-    });
-  }, 6000);
-});
-
 game('🔢', 'Quantos eram?', 'Cada um conta o seu bicho na chuva. Depois, somem os dois.', 30, (done) => {
   const kinds = sample(['🐸', '🐤', '🐞', '🐠', '🦋'], 2), counts = [0, 0], ok = score(2, done, 'Rodadas');
   const play = () => {

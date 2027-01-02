@@ -223,7 +223,7 @@ function maze(done, goals, allowed, L) {
     paint();
   };
   cells = both((z, p) => {
-    const g = grid(z, COLS, range(49).map(() => ''), null, { w: 34, h: 'min(28px,3.7vh)', cls: 'closed' });
+    const g = grid(z, COLS, range(49).map(() => ''), null, { w: 34, h: 'min(28px,3.3vh)', cls: 'closed' });
     g[0].parentElement.style.gap = '2px';
     g.forEach(c => { c.style.fontSize = '1rem'; c.style.borderRadius = '5px'; });
     grid(z, allowed[p].length, allowed[p].map(d => ARROW[d]), i => move(allowed[p][i]), { w: 110, h: 'min(52px,7vh)' });

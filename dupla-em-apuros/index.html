@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Dupla em Apuros</title>
-<meta name="claude:search" content="Dupla em Apuros é uma coletânea de mais de 50 minigames cooperativos para duas pessoas no mesmo celular. Há jogos de conversa, memória, sincronia, correria, ação com os dedos, lógica e palavras. As vidas são compartilhadas na maratona, e dá para treinar cada jogo separado.">
+<meta name="claude:search" content="Dupla em Apuros é uma coletânea de minigames cooperativos para duas pessoas no mesmo celular. Há desafios de física em fases, como barra e bolinha, foguete de dois motores e pinball, e jogos rápidos de memória, sincronia, correria, ação, lógica e palavras. As vidas são compartilhadas nas maratonas, e dá para treinar cada jogo separado.">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -17,9 +17,10 @@
 <div class="overlay" id="menu">
   <h1>DUPLA<em>EM APUROS</em></h1>
   <p id="count"></p>
-  <p>Um celular deitado na mesa, uma pessoa de cada lado. As 3 vidas são da dupla.</p>
-  <button class="go" id="start">COMEÇAR A MARATONA</button>
-  <p id="best"></p>
+  <button class="go" id="startSide">DESAFIOS</button>
+  <p>Lado a lado, com o celular em pé. Mecanismos com física, em fases.<span id="bestSide"></span></p>
+  <button class="go" id="start">JOGOS RÁPIDOS</button>
+  <p>Frente a frente, com o celular na mesa.<span id="best"></span></p>
   <p>Ou escolham um minigame para treinar:</p>
   <div id="list"></div>
 </div>
@@ -30,7 +31,7 @@
   <button class="alt" id="back">Menu</button>
 </div>
 <script src="core.js"></script>
-<script src="conversa.js"></script>
+<script src="desafios.js"></script>
 <script src="memoria.js"></script>
 <script src="sincronia.js"></script>
 <script src="correria.js"></script>
