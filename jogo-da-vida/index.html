@@ -1,0 +1,644 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Estrada da Vida</title>
+<meta name="claude:search" content="Jogo de tabuleiro no estilo jogo da vida, em português, para 2 a 8 jogadores no mesmo aparelho. Gire a roleta, escolha carreira, case, compre uma casa e se aposente com o maior patrimônio.">
+<style>
+:root{--ink:#1d2340;--paper:#fffaf0;--gold:#ffc83d;--green:#1f9d55;--red:#e0475b;--blue:#3b6cf6}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden}
+body{font-family:ui-rounded,"Nunito","Segoe UI",system-ui,sans-serif;color:var(--ink);background:linear-gradient(160deg,#2a2f6b,#5b3a8e 55%,#b0487f)}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:14px;padding:12px 18px;font-weight:800;background:#e8e6f3;box-shadow:0 4px 0 #0003;transition:transform .08s,filter .15s}
+button:hover{filter:brightness(1.06)} button:active{transform:translateY(3px);box-shadow:0 1px 0 #0003}
+button:disabled{opacity:.45;cursor:default;transform:none}
+button.primary{background:linear-gradient(#ffd75e,#ffb02e)}
+.hidden{display:none!important}
+
+#setup{height:100%;overflow:auto;display:flex;align-items:flex-start;justify-content:center;padding:24px 14px}
+.card{background:var(--paper);border-radius:24px;box-shadow:0 20px 60px #0006;padding:22px;width:min(560px,100%);margin:auto}
+h1{font-size:clamp(34px,9vw,54px);line-height:1;text-align:center;letter-spacing:-1px;background:linear-gradient(90deg,#3b6cf6,#b0487f,#ff8a00);-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{text-align:center;margin:6px 0 16px;opacity:.75}
+.row{display:flex;gap:8px;align-items:center;margin:8px 0}
+.row input{flex:1;min-width:0;border:2px solid #ddd8ee;border-radius:12px;padding:10px 12px;background:#fff}
+.dot{width:34px;height:34px;border-radius:50%;flex:none;border:3px solid #fff;box-shadow:0 2px 6px #0004}
+.count{display:flex;gap:6px;justify-content:center;flex-wrap:wrap}
+.count button{width:40px;padding:10px 0}
+.count button.on{background:var(--ink);color:#fff}
+.actions{display:flex;flex-direction:column;gap:10px;margin-top:14px}
+details{margin-top:14px;font-size:14px;line-height:1.5} summary{cursor:pointer;font-weight:800}
+details ul{padding-left:18px}
+
+#game{height:100%;display:grid;grid-template-columns:1fr 340px;grid-template-rows:100%}
+#boardWrap{position:relative;min-width:0;min-height:0;background:radial-gradient(circle at 30% 20%,#a8e6a1,#6cc476)}
+#board{width:100%;height:100%;display:block}
+#tools{position:absolute;top:10px;left:10px;display:flex;gap:8px}
+#tools button{padding:8px 12px;background:#fffd;font-size:14px}
+#side{background:var(--paper);display:flex;flex-direction:column;min-height:0;box-shadow:-8px 0 30px #0004;z-index:2}
+#turn{padding:14px;color:#fff;text-align:center}
+#turn .name{font-weight:900;font-size:18px;text-shadow:0 1px 3px #0007}
+#turn .money{font-size:36px;font-weight:900;text-shadow:0 2px 4px #0007;font-variant-numeric:tabular-nums}
+#turn .info{font-size:13px;text-shadow:0 1px 3px #0009}
+#controls{display:flex;gap:12px;align-items:center;justify-content:center;padding:10px}
+#wheelBox{position:relative;width:150px;height:150px;flex:none;cursor:pointer}
+#wheel{width:100%;height:100%;transition:transform 3s cubic-bezier(.15,.8,.15,1);filter:drop-shadow(0 4px 6px #0005)}
+#pointer{position:absolute;top:-6px;left:50%;margin-left:-11px;border:11px solid transparent;border-top:22px solid var(--ink);z-index:1}
+.btns{display:flex;flex-direction:column;gap:8px}
+#players{overflow:auto;padding:0 10px 10px;flex:1}
+.pl{display:flex;align-items:center;gap:8px;padding:7px 8px;border-radius:12px;margin-top:6px;background:#fff;border:2px solid transparent}
+.pl.cur{border-color:var(--ink)}
+.pl .dot{width:18px;height:18px;border-width:2px}
+.pl b{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pl span{font-weight:900;color:var(--green);font-variant-numeric:tabular-nums}
+#log{font-size:12px;padding:8px 12px;border-top:2px solid #eee6d5;height:84px;overflow:auto;flex:none;opacity:.85}
+
+#overlay{position:fixed;inset:0;background:#120f2ecc;display:flex;align-items:center;justify-content:center;padding:14px;z-index:10}
+#overlay.peek{background:#120f2e55;align-items:flex-end}
+#modal{max-height:94vh;overflow:auto;text-align:center;animation:pop .25s ease-out}
+@keyframes pop{from{transform:scale(.8);opacity:0}}
+#modal h2{font-size:26px;margin:4px 0}
+#modal .icon{font-size:56px;line-height:1.15}
+#modal p{margin:8px 0;line-height:1.4}
+.big{font-size:38px;font-weight:900;color:var(--green);font-variant-numeric:tabular-nums}
+.opts{display:grid;gap:10px;margin-top:12px}
+.opts button{display:flex;gap:12px;align-items:center;text-align:left}
+.opts button i{font-style:normal;font-size:30px}
+.opts small{display:block;font-weight:500;opacity:.8}
+#fx{position:fixed;inset:0;pointer-events:none;z-index:20;overflow:hidden}
+.cash{position:absolute;font-weight:900;font-size:30px;padding:6px 16px;border-radius:12px;color:#fff;background:var(--green);box-shadow:0 8px 20px #0005;animation:rise 1.8s forwards;white-space:nowrap}
+.cash.neg{background:var(--red)}
+@keyframes rise{0%{opacity:0;transform:translate(-50%,30px) scale(.6)}15%,70%{opacity:1;transform:translate(-50%,0) scale(1)}100%{opacity:0;transform:translate(-50%,-70px)}}
+.conf{position:absolute;top:-20px;width:10px;height:16px;animation:fall linear forwards}
+@keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}
+table{width:100%;border-collapse:collapse;font-size:14px;margin-top:8px}
+td,th{padding:6px 4px;border-bottom:1px solid #eee;text-align:right;white-space:nowrap} td:first-child,th:first-child{text-align:left}
+.scroll{overflow-x:auto}
+.car{transition:transform .22s ease-in-out}
+@media (max-width:800px){
+ #game{grid-template-columns:100%;grid-template-rows:minmax(0,1fr) auto}
+ #side{display:grid;grid-template-columns:1fr auto;max-height:54vh}
+ #turn{padding:8px} #turn .money{font-size:28px}
+ #controls{padding:6px} #wheelBox{width:104px;height:104px}
+ #controls .btns button{padding:8px 10px;font-size:13px}
+ #players{grid-column:1/3;display:grid;grid-template-columns:1fr 1fr;gap:0 6px;max-height:24vh}
+ .pl{font-size:13px;margin-top:4px;padding:5px 7px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 6px}
+ .pl span{grid-column:2}
+ #log{grid-column:1/3;height:40px}
+}
+@media (prefers-reduced-motion:reduce){.conf{display:none}}
+</style>
+</head>
+<body>
+
+<div id="setup"><div class="card">
+  <h1>Estrada<br>da Vida</h1>
+  <p class="sub">🚗 Estude, trabalhe, case, compre sua casa e chegue rico à aposentadoria.<br>De 2 a 8 jogadores, no mesmo aparelho.</p>
+  <div class="count" id="count"></div>
+  <div id="names"></div>
+  <div class="actions">
+    <button class="primary" id="start">▶ Começar partida</button>
+    <button id="resume" class="hidden">⏯ Continuar partida salva</button>
+  </div>
+  <details><summary>Como se joga</summary><ul>
+    <li>Cada um começa com R$ 200.000 e escolhe <b>faculdade</b> (custa R$ 100.000, salários maiores) ou <b>trabalho</b> direto.</li>
+    <li>Gire a roleta (1 a 10) e ande. Ao passar por um <b>💵 Pagamento</b>, receba o salário; parando nele, ganhe um bônus.</li>
+    <li>Casas <b>PARE</b> interrompem o movimento: formatura, casamento, casa própria, caminhos e volta aos estudos. Depois, gire de novo.</li>
+    <li>No <b>Banco</b>, na sua vez: seguros, ações e pagamento de empréstimos.</li>
+    <li>Faltou dinheiro? O banco empresta R$ 50.000 automaticamente (devolve R$ 60.000).</li>
+    <li>Quando todos se aposentarem, casas são vendidas, peças VIDA ❤️ são reveladas, filhos rendem bônus e vence o <b>maior patrimônio</b>.</li>
+  </ul></details>
+</div></div>
+
+<div id="game" class="hidden">
+  <div id="boardWrap">
+    <svg id="board" preserveAspectRatio="xMidYMid meet"></svg>
+    <div id="tools"><button id="zoom">🔍 Ver tudo</button><button id="mute">🔊</button><button id="quit">☰ Menu</button></div>
+  </div>
+  <div id="side">
+    <div id="turn"></div>
+    <div id="controls">
+      <div id="wheelBox" role="button" aria-label="Girar a roleta"><div id="pointer"></div><svg id="wheel" viewBox="-100 -100 200 200"></svg></div>
+      <div class="btns">
+        <button class="primary" id="spin">Girar</button>
+        <button id="bank">🏦 Banco</button>
+      </div>
+    </div>
+    <div id="players"></div>
+    <div id="log"></div>
+  </div>
+</div>
+
+<div id="overlay" class="hidden"><div id="modal" class="card"></div></div>
+<div id="fx"></div>
+
+<script>
+'use strict';
+const $ = s => document.querySelector(s);
+const FAST = /[?&]fast/.test(location.search) || location.hash === '#fast';
+const wait = ms => new Promise(r => setTimeout(r, FAST ? 0 : ms));
+const rnd = n => Math.floor(Math.random() * n);
+const pick = a => a[rnd(a.length)];
+const shuffle = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const K = 1000;
+const money = v => (v < 0 ? '-' : '') + 'R$ ' + Math.abs(v).toLocaleString('pt-BR');
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+const COLORS = ['#e0475b','#3b6cf6','#22a565','#f59e0b','#8b5cf6','#ec4899','#0ea5b7','#6b4f3a'];
+const START_MONEY = 200*K, TUITION = 100*K, LOAN = 50*K, LOAN_BACK = 60*K, STOCK = 50*K, CAR_INS = 10*K, LIFE_INS = 10*K;
+
+const JOBS = [
+  ['🛵','Entregador(a)',30],['✂️','Cabeleireiro(a)',40],['🔧','Mecânico(a)',50],['👮','Policial',50],['🎨','Artista',40],['🏃','Atleta',60],['🍳','Cozinheiro(a)',40],['💼','Vendedor(a)',50]
+].map(([i,n,s]) => ({i, n, s: s*K, uni: false}));
+const UNI_JOBS = [
+  ['🩺','Médico(a)',100],['⚖️','Advogado(a)',90],['💻','Programador(a)',80],['🏗️','Engenheiro(a)',80],['🍎','Professor(a)',60],['🐾','Veterinário(a)',70],['📐','Arquiteto(a)',70],['✈️','Piloto',90]
+].map(([i,n,s]) => ({i, n, s: s*K, uni: true}));
+// nome, preço, venda (roleta 1-5), venda (roleta 6-10)
+const HOUSES = [
+  ['🛖','Cabana na Serra',60,50,120],['🏠','Casa de Vila',100,90,180],['🏢','Apartamento Centro',150,120,260],['🏡','Casa com Jardim',200,170,340],
+  ['⛵','Casa Flutuante',120,80,260],['🏘️','Sobrado Colonial',250,220,420],['🏖️','Casa de Praia',300,240,540],['🌳','Casa na Árvore',80,40,200],
+  ['🏰','Mansão Antiga',400,300,700],['🌆','Cobertura Duplex',350,300,600]
+].map(([i,n,p,lo,hi]) => ({i, n, price: p*K, lo: lo*K, hi: hi*K}));
+
+const ACTIONS = [
+  ['🏆','Você venceu um concurso de culinária!',20],['📺','Participou de um programa de TV.',30],['💡','Vendeu uma invenção maluca.',50],['🎟️','Ganhou a rifa do bairro.',10],['📈','Bônus por ótimo desempenho!',40],['🧓','Recebeu uma herança da tia-avó.',60],
+  ['🦷','Tratamento no dentista.',-10],['📱','Deixou o celular cair na piscina.',-10],['🎉','Deu uma festa para os amigos.',-20],['🏝️','Férias dos sonhos!',-30],['🧾','Caiu na malha fina do imposto.',-40],['🐶','Adotou um cachorro (veterinário e ração).',-10]
+];
+const LIFE_TEXT = ['Fez trabalho voluntário','Correu uma maratona','Escreveu um livro','Plantou uma floresta','Aprendeu um idioma','Resgatou um gatinho','Conheceu o deserto','Montou uma banda','Descobriu uma estrela','Reformou a praça do bairro'];
+
+/* ---------- tabuleiro ---------- */
+const TYPES = {
+  start:['🚩','#1d2340','Partida'], pay:['💵','#1f9d55','Pagamento'], action:['❗','#f59e0b','Acontecimento'], life:['❤️','#ec4899','Peça VIDA'],
+  baby:['👶','#38bdf8','Bebê'], luck:['🍀','#16a3a3','Dia de sorte'], lawsuit:['⚖️','#7c3aed','Processo'], tax:['🧾','#e0475b','Impostos'],
+  crash:['💥','#b45309','Batida de carro'], flood:['🌊','#2563eb','Enchente'], promo:['⭐','#eab308','Promoção'], swap:['🔁','#0d9488','Troca de carreira'],
+  grad:['🎓','#dc2626','Formatura'], wed:['💍','#dc2626','Casamento'], house:['🏠','#dc2626','Casa própria'], fork:['🔀','#dc2626','Escolha o caminho'],
+  night:['🌙','#dc2626','Voltar a estudar'], retire:['🌅','#1d2340','Aposentadoria']
+};
+const STOPS = ['grad','wed','house','fork','night','retire'];
+const NODES = {};
+function along(pts, n, skipFirst) {
+  const len = []; let total = 0;
+  for (let i = 1; i < pts.length; i++) { const d = Math.hypot(pts[i][0]-pts[i-1][0], pts[i][1]-pts[i-1][1]); len.push(d); total += d; }
+  return Array.from({length: n}, (_, k) => {
+    let d = total * (k + (skipFirst ? 1 : 0)) / (n - (skipFirst ? 0 : 1) || 1), i = 0;
+    while (i < len.length - 1 && d > len[i]) d -= len[i++];
+    const t = len[i] ? Math.min(1, d / len[i]) : 0;
+    return [pts[i][0] + (pts[i+1][0]-pts[i][0])*t, pts[i][1] + (pts[i+1][1]-pts[i][1])*t];
+  });
+}
+function segment(id, pts, types, skipFirst = false) {
+  const pos = along(pts, types.length, skipFirst);
+  return types.map((type, k) => {
+    const node = NODES[id+k] = {id: id+k, type, x: pos[k][0], y: pos[k][1], next: []};
+    if (k) NODES[id+(k-1)].next = [node.id];
+    return node;
+  });
+}
+const S = segment('s', [[90,185],[91,185]], ['start']);
+const U = segment('u', [[190,90],[300,75],[830,75],[940,150]], ['action','life','pay','action','luck','tax','action','grad']);
+const C = segment('c', [[200,265],[300,290],[780,290],[900,240]], ['pay','action','life','action','pay','life']);
+const M = segment('m', [[1030,190],[1440,190],[1500,300],[1440,410],[150,410],[95,500],[150,590],[280,640]],
+  ['pay','life','action','crash','pay','promo','life','wed','action','pay','life','baby','lawsuit','pay','action','luck','life','pay','swap','action','pay','house','fork']);
+const F = segment('f', [[290,645],[430,550],[1100,550],[1220,635]], ['baby','life','baby','pay','action','baby','life','baby','pay'], true);
+const A = segment('a', [[290,645],[430,740],[1100,740],[1220,655]], ['action','luck','pay','lawsuit','promo','action','luck','life','pay'], true);
+F.pop(); A.pop(); delete NODES.f8; delete NODES.a8; NODES.f7.next = []; NODES.a7.next = [];
+const E = segment('e', [[1240,645],[1440,645],[1500,760],[1440,875],[150,875],[95,970],[150,1065],[1300,1065],[1440,1065]],
+  ['pay','action','flood','life','pay','night','action','tax','luck','pay','life','swap','action','lawsuit','pay','crash','life','action','pay','promo','flood','life','luck','action','pay','tax','life','action','retire']);
+NODES.s0.next = ['u0','c0']; U[7].next = ['m0']; C[5].next = ['m0']; M[22].next = ['f0','a0']; NODES.f7.next = ['e0']; NODES.a7.next = ['e0'];
+
+function drawBoard() {
+  let h = '';
+  const deco = (e, x, y, s = 44) => h += `<text x="${x}" y="${y}" font-size="${s}" text-anchor="middle">${e}</text>`;
+  h += '<rect x="-400" y="-300" width="2400" height="1750" fill="#86cf82"/>';
+  [[380,180,190,50],[1250,300,120,48],[700,645,230,45],[500,970,260,48],[1100,970,200,45]].forEach(([x,y,w,r]) => h += `<ellipse cx="${x}" cy="${y}" rx="${w}" ry="${r}" fill="#79c476"/>`);
+  h += '<ellipse cx="1180" cy="330" rx="110" ry="32" fill="#7cc8f0"/>'; deco('🦆',1180,340,32);
+  for (const n of Object.values(NODES)) for (const id of n.next) {
+    const m = NODES[id];
+    h += `<line x1="${n.x}" y1="${n.y}" x2="${m.x}" y2="${m.y}" stroke="#4a4f63" stroke-width="64" stroke-linecap="round"/>`;
+  }
+  for (const n of Object.values(NODES)) for (const id of n.next) {
+    const m = NODES[id];
+    h += `<line x1="${n.x}" y1="${n.y}" x2="${m.x}" y2="${m.y}" stroke="#fff" stroke-width="4" stroke-dasharray="10 12" opacity=".8"/>`;
+  }
+  for (const n of Object.values(NODES)) {
+    const [icon, color, label] = TYPES[n.type], stop = STOPS.includes(n.type), r = stop ? 40 : 30;
+    h += `<g><title>${label}</title><rect x="${n.x-r}" y="${n.y-r}" width="${2*r}" height="${2*r}" rx="${stop?14:r}" fill="${color}" stroke="#fff" stroke-width="5"/>
+      <text x="${n.x}" y="${n.y + (stop?6:10)}" font-size="28" text-anchor="middle">${icon}</text>
+      ${stop ? `<text x="${n.x}" y="${n.y+30}" font-size="14" font-weight="900" fill="#fff" text-anchor="middle">PARE</text>` : ''}</g>`;
+  }
+  const sign = (t, x, y) => h += `<rect x="${x - t.length*6.5}" y="${y-19}" width="${t.length*13}" height="28" rx="8" fill="#fffaf0" stroke="#1d2340" stroke-width="2"/><text x="${x}" y="${y+1}" font-size="17" font-weight="900" fill="#1d2340" text-anchor="middle">${t}</text>`;
+  sign('FACULDADE', 250, 145); sign('TRABALHO', 240, 225); sign('CAMINHO FAMÍLIA', 560, 615); sign('CAMINHO AVENTURA', 880, 690);
+  deco('🏫',560,200,80); deco('🏭',720,195,50); deco('⛪',960,345,72); deco('🎈',870,345,38); deco('🏘️',330,520,60); deco('🎡',1370,540,90);
+  deco('⛰️',1360,970,80); deco('🎠',420,665,55); deco('🏕️',1060,665,55); deco('🌋',720,995,64); deco('🏥',300,995,56); deco('🏬',920,995,60); deco('⛲',560,345,42);
+  deco('🏖️',60,1130,60); deco('🏰',1545,1000,86); deco('🌻',1545,1115,50);
+  [[60,60],[1100,75],[1250,90],[1400,75],[1540,120],[60,340],[170,320],[700,345],[1320,350],[60,660],[170,690],[1500,460],[1540,640],[60,840],[200,970],[420,965],[640,975],[800,965],[1040,975],[1200,965],[620,660],[780,645],[860,190],[60,1000],[400,1140],[900,1140]]
+    .forEach(([x,y],i) => deco(['🌳','🌲','🌳','🌷'][i%4], x, y, i%4===3 ? 30 : 46));
+  $('#board').innerHTML = h + '<g id="cars"></g>';
+}
+
+/* ---------- som ---------- */
+let audio, muted = false;
+function tone(freq, dur = .08, type = 'triangle', delay = 0, vol = .08) {
+  if (muted || FAST) return;
+  try {
+    audio ||= new AudioContext();
+    const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + delay;
+    o.type = type; o.frequency.value = freq; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + dur);
+    o.connect(g).connect(audio.destination); o.start(t); o.stop(t + dur);
+  } catch {}
+}
+const sndGain = () => [660,880,1175].forEach((f,i) => tone(f,.12,'square',i*.08,.05));
+const sndLoss = () => [330,247].forEach((f,i) => tone(f,.2,'sawtooth',i*.14,.05));
+
+/* ---------- estado ---------- */
+let G = null, busy = false, overview = false, rotation = 0;
+const SAVE = 'estrada-da-vida-v1';
+const me = () => G.players[G.turn];
+const others = p => G.players.filter(q => q !== p);
+const save = () => { try { localStorage.setItem(SAVE, JSON.stringify(G)); } catch {} };
+const load = () => { try { return JSON.parse(localStorage.getItem(SAVE)); } catch { return null; } };
+
+function log(text) { G.log.unshift(text); G.log.length = Math.min(G.log.length, 30); renderLog(); }
+const renderLog = () => $('#log').innerHTML = G.log.map(l => `<div>${esc(l)}</div>`).join('');
+
+function floatCash(p, v) {
+  const d = document.createElement('div');
+  d.className = 'cash' + (v < 0 ? ' neg' : '');
+  d.textContent = `${p.name} ${v > 0 ? '+' : ''}${money(v)}`;
+  d.style.left = '50%'; d.style.top = (18 + $('#fx').childElementCount * 7) % 70 + '%';
+  $('#fx').append(d); setTimeout(() => d.remove(), FAST ? 0 : 1800);
+}
+function pay(p, v, why) { // v > 0 recebe, v < 0 paga
+  if (!v) return;
+  p.money += v;
+  while (p.money < 0) { p.money += LOAN; p.loans++; log(`🏦 ${p.name} pegou um empréstimo.`); }
+  log(`${v > 0 ? '💰' : '💸'} ${p.name}: ${v > 0 ? '+' : ''}${money(v)} (${why})`);
+  floatCash(p, v); (v > 0 ? sndGain : sndLoss)(); render();
+}
+
+/* ---------- janelas ---------- */
+function ask({icon = '', title, html = '', options = [{label:'Continuar', value:true}], peek = false}) {
+  return new Promise(resolve => {
+    $('#modal').innerHTML = `${icon ? `<div class="icon">${icon}</div>` : ''}<h2>${title}</h2>${html}<div class="opts">${options.map((o, i) =>
+      `<button data-i="${i}" class="${o.cls ?? (options.length === 1 ? 'primary' : '')}" ${o.disabled ? 'disabled' : ''} style="${options.length === 1 ? 'justify-content:center' : ''}">${o.icon ? `<i>${o.icon}</i>` : ''}<span>${o.label}${o.desc ? `<small>${o.desc}</small>` : ''}</span></button>`).join('')}</div>`;
+    $('#overlay').className = peek ? 'peek' : '';
+    $('#modal').querySelectorAll('.opts button').forEach(b => b.onclick = () => { $('#overlay').className = 'hidden'; tone(520); resolve(options[+b.dataset.i].value); });
+  });
+}
+const chooseJob = async (p, list, title) => {
+  const job = await ask({icon:'💼', title, html:`<p>${esc(p.name)}, escolha sua profissão:</p>`,
+    options: shuffle(list.filter(j => j.n !== p.job?.n)).slice(0, 2).map(j => ({icon:j.i, label:j.n, desc:`Salário ${money(j.s)}`, value:j}))});
+  p.job = {...job}; log(`💼 ${p.name} agora é ${job.n}.`); render();
+};
+
+/* ---------- roleta ---------- */
+function buildWheel() {
+  const cols = ['#e0475b','#f59e0b','#eab308','#22a565','#0ea5b7','#3b6cf6','#6366f1','#8b5cf6','#ec4899','#6b4f3a'];
+  const xy = (a, r) => [Math.sin(a)*r, -Math.cos(a)*r];
+  $('#wheel').innerHTML = cols.map((c, i) => {
+    const a = (i-.5)*Math.PI/5, b = (i+.5)*Math.PI/5, [x1,y1] = xy(a,96), [x2,y2] = xy(b,96), [tx,ty] = xy(i*Math.PI/5, 72);
+    return `<path d="M0 0L${x1} ${y1}A96 96 0 0 1 ${x2} ${y2}Z" fill="${c}" stroke="#fff" stroke-width="2"/>
+      <text transform="translate(${tx} ${ty}) rotate(${i*36})" y="8" font-size="24" font-weight="900" fill="#fff" text-anchor="middle">${i+1}</text>`;
+  }).join('') + '<circle r="26" fill="#fffaf0" stroke="#1d2340" stroke-width="6"/><circle r="8" fill="#1d2340"/>';
+}
+async function spinWheel() {
+  const n = 1 + rnd(10);
+  const target = (360 - (n-1)*36) % 360;
+  rotation += 1440 + ((target - rotation % 360) + 360) % 360;
+  $('#wheel').style.transform = `rotate(${rotation}deg)`;
+  for (let i = 0, t = 0; i < 24; i++) { t += .04 + i*i*.0004; tone(900, .03, 'square', t, .04); }
+  await wait(3100);
+  for (const p of G.players) if (p.stock === n) pay(p, 20*K, `ação nº ${n}`);
+  return n;
+}
+let spinResolve = null;
+function waitSpin(label = 'Girar') {
+  return new Promise(res => {
+    spinResolve = res; busy = false;
+    $('#spin').textContent = label; $('#spin').disabled = false; $('#bank').disabled = false;
+  });
+}
+function doSpin() {
+  if (!spinResolve || busy) return;
+  const r = spinResolve; spinResolve = null; busy = true;
+  $('#spin').disabled = true; $('#bank').disabled = true;
+  spinWheel().then(r);
+}
+// giro pedido no meio de um evento: a roleta fica ao fundo
+async function eventSpin(title, html, icon = '🎡') {
+  await ask({icon, title, html, options:[{label:'Girar a roleta', value:1, cls:'primary'}]});
+  const n = await spinWheel();
+  log(`🎡 Saiu ${n}.`);
+  return n;
+}
+
+/* ---------- banco ---------- */
+async function bank() {
+  if (busy || !spinResolve) return;
+  busy = true;
+  const p = me();
+  for (;;) {
+    const taken = G.players.map(q => q.stock);
+    const opts = [
+      {icon:'🚗', label:'Seguro do carro', desc: p.carIns ? 'Você já tem' : `${money(CAR_INS)} — protege contra batidas`, value:'car', disabled: p.carIns || p.money < CAR_INS},
+      {icon:'❤️‍🩹', label:'Seguro de vida', desc: p.lifeIns ? 'Você já tem (paga R$ 50.000 no fim)' : `${money(LIFE_INS)} — paga R$ 50.000 no fim`, value:'life', disabled: p.lifeIns || p.money < LIFE_INS},
+      {icon:'📈', label:'Comprar ação', desc: p.stock ? `Sua ação é a nº ${p.stock}` : `${money(STOCK)} — ganha R$ 20.000 sempre que a roleta cair no seu número`, value:'stock', disabled: !!p.stock || p.money < STOCK},
+      {icon:'💳', label:'Pagar um empréstimo', desc:`Você deve ${p.loans} × ${money(LOAN_BACK)}`, value:'loan', disabled: !p.loans || p.money < LOAN_BACK},
+      {label:'Fechar', value:'close', cls:'primary'}
+    ];
+    const c = await ask({icon:'🏦', title:'Banco', html:`<p>${esc(p.name)} — saldo <b>${money(p.money)}</b></p>`, options: opts});
+    if (c === 'close') break;
+    if (c === 'car') { pay(p, -CAR_INS, 'seguro do carro'); p.carIns = true; }
+    if (c === 'life') { pay(p, -LIFE_INS, 'seguro de vida'); p.lifeIns = true; }
+    if (c === 'loan') { pay(p, -LOAN_BACK, 'empréstimo quitado'); p.loans--; }
+    if (c === 'stock') {
+      const n = await ask({icon:'📈', title:'Escolha o número da ação', options:[...Array(10)].map((_, i) => ({label:`Nº ${i+1}`, value:i+1, disabled: taken.includes(i+1)})).concat({label:'Voltar', value:0})});
+      if (n) { pay(p, -STOCK, `ação nº ${n}`); p.stock = n; }
+    }
+    render(); save();
+  }
+  busy = false;
+}
+
+/* ---------- eventos das casas ---------- */
+function giveLife(p, reason) {
+  const v = pick([10,20,30,40,50,60,80,100,150,200])*K;
+  p.life.push(v); log(`❤️ ${p.name} ganhou uma peça VIDA (${reason}).`); render();
+}
+const payday = (p, bonus) => p.job && pay(p, p.job.s + (bonus ? 10*K : 0), bonus ? 'salário + bônus' : 'salário');
+
+async function baby(p, sexes) {
+  p.kids.push(...sexes); render();
+  await ask({icon: sexes.length > 1 ? '👶👶' : '👶', title: sexes.length > 1 ? 'Gêmeos!' : (sexes[0] === 'm' ? 'É uma menina!' : 'É um menino!'), html:'<p>A família cresceu. Cada filho vale R$ 30.000 no fim do jogo.</p>'});
+  giveLife(p, 'bebê na família');
+}
+
+const EVENTS = {
+  async pay(p) { payday(p, true); await ask({icon:'💵', title:'Dia de pagamento!', html:`<div class="big">${money(p.money)}</div><p>Salário com bônus por cair na casa.</p>`}); },
+  async action(p) {
+    const [icon, text, v] = pick(ACTIONS);
+    pay(p, v*K, text);
+    await ask({icon, title: text, html:`<div class="big" style="color:var(--${v>0?'green':'red'})">${v>0?'+':''}${money(v*K)}</div>`});
+  },
+  async life(p) { const t = pick(LIFE_TEXT); giveLife(p, t.toLowerCase()); await ask({icon:'❤️', title:`${t}!`, html:'<p>Você ganhou uma <b>peça VIDA</b>. O valor dela só é revelado no fim.</p>'}); },
+  async baby(p) {
+    const r = rnd(10);
+    await baby(p, r === 0 ? [pick(['m','h']), pick(['m','h'])] : [pick(['m','h'])]);
+  },
+  async luck(p) {
+    const n = await eventSpin('Dia de sorte!', '<p>Gire: você ganha <b>o número × R$ 10.000</b>.</p>', '🍀');
+    pay(p, n*10*K, 'dia de sorte');
+    await ask({icon:'🍀', title:`Saiu ${n}!`, html:`<div class="big">+${money(n*10*K)}</div>`});
+  },
+  async lawsuit(p) {
+    const q = await ask({icon:'⚖️', title:'Processo!', html:`<p>${esc(p.name)}, quem vai pagar R$ 50.000 para você?</p>`,
+      options: others(p).map(q => ({icon:'🚗', label:esc(q.name), desc:money(q.money), value:G.players.indexOf(q)}))});
+    pay(G.players[q], -50*K, 'perdeu o processo'); pay(p, 50*K, 'ganhou o processo');
+  },
+  async tax(p) {
+    const v = p.job ? p.job.s : 20*K;
+    pay(p, -v, 'impostos');
+    await ask({icon:'🧾', title:'Imposto de renda', html:`<p>Pague o equivalente a um salário.</p><div class="big" style="color:var(--red)">-${money(v)}</div>`});
+  },
+  async crash(p) {
+    if (!p.carIns) pay(p, -30*K, 'batida de carro');
+    await ask({icon:'💥', title:'Batida de carro!', html: p.carIns ? '<p>Ufa! O seguro cobriu tudo.</p>' : '<p>Sem seguro, o conserto custou <b>R$ 30.000</b>.</p>'});
+  },
+  async flood(p) {
+    if (!p.house) return ask({icon:'🌊', title:'Enchente na cidade', html:'<p>Você não tem casa: nada a perder.</p>'});
+    if (!p.houseIns) pay(p, -40*K, 'enchente');
+    await ask({icon:'🌊', title:'Enchente!', html: p.houseIns ? '<p>O seguro da casa cobriu os estragos.</p>' : '<p>Reforma sem seguro: <b>R$ 40.000</b>.</p>'});
+  },
+  async promo(p) {
+    p.job.s += 10*K; log(`⭐ ${p.name} foi promovido(a).`); render();
+    await ask({icon:'⭐', title:'Promoção!', html:`<p>Seu salário agora é</p><div class="big">${money(p.job.s)}</div>`});
+  },
+  async swap(p) {
+    const yes = await ask({icon:'🔁', title:'Quer mudar de carreira?', html:`<p>Hoje: ${p.job.i} ${p.job.n}, ${money(p.job.s)}</p>`, options:[{label:'Sim, quero ver opções', value:true},{label:'Não, estou feliz', value:false}]});
+    if (yes) await chooseJob(p, p.degree ? UNI_JOBS : JOBS, 'Nova carreira');
+  },
+  async grad(p) { p.degree = true; await ask({icon:'🎓', title:'Formatura!', html:'<p>Diploma na mão. Hora de escolher a profissão.</p>'}); await chooseJob(p, UNI_JOBS, 'Profissão com diploma'); },
+  async wed(p) {
+    p.married = true; render();
+    giveLife(p, 'casamento');
+    const n = await eventSpin('Casamento!', '<p>Os sinos tocaram! Gire para saber o valor dos presentes:<br><b>1–5</b>: cada jogador dá R$ 5.000 · <b>6–10</b>: R$ 10.000</p>', '💍');
+    const gift = (n <= 5 ? 5 : 10)*K;
+    for (const q of others(p)) pay(q, -gift, 'presente de casamento');
+    pay(p, gift*(G.players.length-1), 'presentes de casamento');
+    await ask({icon:'💒', title:'Viva os noivos!', html:`<div class="big">+${money(gift*(G.players.length-1))}</div>`});
+  },
+  async house(p) {
+    let pool = HOUSES.filter(h => !G.players.some(q => q.house?.n === h.n));
+    const offer = shuffle(pool).slice(0, 3);
+    const h = await ask({icon:'🏠', title:'Sua casa própria', html:`<p>${esc(p.name)} tem <b>${money(p.money)}</b>. Faltando dinheiro, o banco empresta.</p>`,
+      options: offer.map(h => ({icon:h.i, label:h.n, desc:`Preço ${money(h.price)} · venda de ${money(h.lo)} a ${money(h.hi)}`, value:h}))});
+    pay(p, -h.price, `comprou ${h.n}`); p.house = h;
+    const cost = Math.round(h.price/10/K)*K;
+    const ins = await ask({icon:'☂️', title:'Seguro da casa?', html:`<p>Protege contra enchentes por <b>${money(cost)}</b>.</p>`, options:[{label:'Contratar', value:true},{label:'Arriscar sem seguro', value:false}]});
+    if (ins) { pay(p, -cost, 'seguro da casa'); p.houseIns = true; }
+  },
+  async fork() {},
+  async night(p) {
+    const yes = await ask({icon:'🌙', title:'Escola noturna', html:`<p>Por ${money(50*K)} você ganha um diploma e escolhe uma profissão melhor.<br>Hoje: ${p.job.i} ${p.job.n}, ${money(p.job.s)}</p>`,
+      options:[{label:'Estudar', value:true},{label:'Seguir em frente', value:false}]});
+    if (yes) { pay(p, -50*K, 'escola noturna'); p.degree = true; await chooseJob(p, UNI_JOBS, 'Profissão com diploma'); }
+  },
+  async retire(p) {
+    p.retired = ++G.retiredCount;
+    const bonus = Math.max(20, 120 - p.retired*20)*K;
+    pay(p, bonus, `${p.retired}º a se aposentar`);
+    const c = await ask({icon:'🌅', title:'Aposentadoria!', html:`<p>${p.retired}º lugar na chegada: <b>+${money(bonus)}</b>. Onde vai morar?</p>`, options:[
+      {icon:'🏰', label:'Mansão da Colina', desc:'Gire: 6–10 ganha R$ 200.000; 1–5 paga R$ 100.000', value:'risk'},
+      {icon:'🌻', label:'Sítio Sossego', desc:'Sem risco: +R$ 20.000 e uma peça VIDA', value:'safe'}]});
+    if (c === 'safe') { pay(p, 20*K, 'sítio sossego'); giveLife(p, 'vida tranquila'); }
+    else {
+      const n = await eventSpin('Mansão da Colina', '<p>6–10 ganha, 1–5 perde.</p>', '🏰');
+      pay(p, n > 5 ? 200*K : -100*K, 'mansão');
+      await ask({icon: n > 5 ? '🤑' : '😅', title:`Saiu ${n}!`, html:`<div class="big" style="color:var(--${n>5?'green':'red'})">${n>5?'+R$ 200.000':'-R$ 100.000'}</div>`});
+    }
+  }
+};
+
+/* ---------- desenho do jogo ---------- */
+function carSvg(p, i) {
+  const pegs = [p.gender, ...(p.married ? [p.gender === 'm' ? 'h' : 'm'] : []), ...p.kids];
+  let h = '';
+  pegs.slice(0, 6).forEach((g, k) => { const x = -17 + (k%3)*15, y = -14 - Math.floor(k/3)*13; h += `<circle cx="${x}" cy="${y}" r="6" fill="${g==='m'?'#ff9ecb':'#8ecbff'}" stroke="#1d2340" stroke-width="2"/>`; });
+  return `${i === G.turn ? '<ellipse cx="0" cy="12" rx="38" ry="11" fill="#ffe45c" opacity=".9"/>' : ''}
+    <path d="M-28 6V-6Q-28-10-22-10H12L19-1L27 1Q31 2 31 7V9H-28Z" fill="${p.color}" stroke="#1d2340" stroke-width="3" stroke-linejoin="round"/>${h}
+    <circle cx="-16" cy="10" r="7" fill="#1d2340"/><circle cx="18" cy="10" r="7" fill="#1d2340"/><circle cx="-16" cy="10" r="2.5" fill="#fff"/><circle cx="18" cy="10" r="2.5" fill="#fff"/>`;
+}
+function renderCars() {
+  const layer = $('#cars');
+  if (layer.childElementCount !== G.players.length) layer.innerHTML = G.players.map((_, i) => `<g class="car" data-p="${i}"></g>`).join('');
+  const groups = {};
+  G.players.forEach((p, i) => (groups[p.at] ||= []).push(i));
+  for (const [at, ids] of Object.entries(groups)) ids.forEach((i, k) => {
+    const n = NODES[at], el = layer.querySelector(`[data-p="${i}"]`);
+    const dx = ids.length > 1 ? (k%4 - (Math.min(ids.length,4)-1)/2)*30 : 0, dy = ids.length > 4 ? (k < 4 ? -18 : 18) : 0;
+    el.style.transform = `translate(${n.x+dx}px,${n.y+dy - 8}px)`;
+    el.innerHTML = carSvg(G.players[i], i);
+  });
+  layer.append(layer.querySelector(`[data-p="${G.turn}"]`)); // carro da vez por cima
+}
+let view = [0,0,1600,1160], anim;
+function camera() {
+  const box = $('#board').getBoundingClientRect(), ratio = box.width / (box.height || 1), n = NODES[me().at];
+  let to;
+  if (overview) to = [0,0,1600,1160];
+  else {
+    const h = Math.max(420, 620 / ratio), w = h * ratio;
+    const clamp = (v, size, max) => size >= max ? (max-size)/2 : Math.max(-20, Math.min(max-size+20, v));
+    to = [clamp(n.x - w/2, w, 1600), clamp(n.y - h/2, h, 1160), w, h];
+  }
+  const from = view, t0 = performance.now(); cancelAnimationFrame(anim);
+  const step = t => {
+    const k = FAST ? 1 : Math.min(1, Math.max(0, (t-t0)/350));
+    view = from.map((v, i) => v + (to[i]-v)*k);
+    $('#board').setAttribute('viewBox', view.join(' '));
+    if (k < 1) anim = requestAnimationFrame(step);
+  };
+  anim = requestAnimationFrame(step);
+}
+function summary(p) {
+  return [p.job ? `${p.job.i} ${p.job.n} (${money(p.job.s)})` : '🎓 Estudante', p.married ? '💍' : '', p.kids.length ? `👶×${p.kids.length}` : '',
+    p.house ? p.house.i + (p.houseIns ? '☂️' : '') : '', `❤️×${p.life.length}`, p.stock ? `📈nº${p.stock}` : '', p.carIns ? '🛡️' : '', p.loans ? `💳×${p.loans}` : ''].filter(Boolean).join(' · ');
+}
+function render() {
+  if (!G) return;
+  const p = me();
+  $('#turn').style.background = p.color;
+  $('#turn').innerHTML = `<div class="name">Vez de ${esc(p.name)}</div><div class="money">${money(p.money)}</div><div class="info">${summary(p)}</div>`;
+  $('#players').innerHTML = G.players.map((q, i) => `<div class="pl ${i===G.turn?'cur':''}" title="${esc(summary(q))}"><div class="dot" style="background:${q.color}"></div><b>${esc(q.name)}${q.retired?' 🌅':''}</b><span>${money(q.money)}</span></div>`).join('');
+  renderCars();
+}
+
+/* ---------- turno ---------- */
+const setAt = (p, id) => { p.at = id; renderCars(); camera(); };
+async function choosePath(p) {
+  const n = NODES[p.at];
+  if (p.at === 's0') return ask({icon:'🚩', title:'Como começar a vida?', options:[
+    {icon:'🎓', label:'Faculdade', desc:`Custa ${money(TUITION)}, mas abre profissões que pagam mais`, value:'u0'},
+    {icon:'💼', label:'Trabalhar já', desc:'Salário desde o começo, sem custo', value:'c0'}]});
+  return ask({icon:'🔀', title:'Qual caminho?', options:[
+    {icon:'👨‍👩‍👧', label:'Caminho Família', desc:'Muitos bebês e peças VIDA', value:n.next[0]},
+    {icon:'🧭', label:'Caminho Aventura', desc:'Sorte, promoções e processos', value:n.next[1]}]});
+}
+async function move(p, steps) {
+  while (steps > 0) {
+    const n = NODES[p.at];
+    if (!p.branch && n.next.length > 1) p.branch = n.next[0];
+    const next = n.next.length > 1 ? p.branch : n.next[0];
+    p.branch = null;
+    setAt(p, next); tone(300 + steps*40, .06);
+    await wait(240);
+    steps--;
+    const type = NODES[next].type;
+    if (STOPS.includes(type)) return type;
+    if (type === 'pay' && steps > 0) payday(p, false);
+  }
+  return NODES[p.at].type;
+}
+async function playTurn() {
+  const p = me();
+  busy = true; render(); camera(); save();
+  await ask({icon:'🚗', title:`Vez de ${esc(p.name)}`, peek:false,
+    html:`<p>Seu dinheiro</p><div class="big" style="color:${p.color}">${money(p.money)}</div><p>${summary(p)}</p>`, options:[{label:'Jogar', value:1, cls:'primary'}]});
+  if (p.at === 's0' && !p.branch) {
+    const first = await choosePath(p);
+    p.branch = first;
+    if (first === 'u0') pay(p, -TUITION, 'matrícula da faculdade');
+    else await chooseJob(p, JOBS, 'Primeiro emprego');
+    save();
+  }
+  let again = true;
+  while (again) {
+    const steps = await waitSpin();
+    log(`🎡 ${p.name} tirou ${steps}.`);
+    const type = await move(p, steps);
+    await wait(250);
+    await EVENTS[type]?.(p);
+    render();
+    again = STOPS.includes(type) && type !== 'retire';
+    if (type === 'fork') p.branch = await choosePath(p);
+  }
+  await wait(600);
+}
+async function run() {
+  while (G.players.some(p => !p.retired)) {
+    if (!me().retired) await playTurn();
+    do G.turn = (G.turn+1) % G.players.length; while (me().retired && G.players.some(p => !p.retired));
+    save();
+  }
+  finish();
+}
+
+async function finish() {
+  overview = true; camera();
+  const rows = G.players.map(p => {
+    const spin = 1 + rnd(10);
+    const r = {p, cash: p.money, house: p.house ? (spin > 5 ? p.house.hi : p.house.lo) : 0, life: p.life.reduce((a,b) => a+b, 0),
+      extra: p.kids.length*30*K + (p.lifeIns ? 50*K : 0) + (p.stock ? STOCK : 0), debt: p.loans*LOAN_BACK};
+    r.total = r.cash + r.house + r.life + r.extra - r.debt;
+    return r;
+  }).sort((a,b) => b.total - a.total);
+  try { localStorage.removeItem(SAVE); } catch {}
+  await ask({icon:'🏁', title:'Todos se aposentaram!', html:'<p>Hora de vender as casas, revelar as peças VIDA e pagar as dívidas…</p>', options:[{label:'Revelar o resultado', value:1, cls:'primary'}]});
+  for (let i = 0; i < 120; i++) {
+    const c = document.createElement('div'); c.className = 'conf';
+    c.style.cssText = `left:${rnd(100)}%;background:${pick(COLORS)};animation-duration:${2+Math.random()*3}s;animation-delay:${Math.random()*1.5}s`;
+    $('#fx').append(c); setTimeout(() => c.remove(), 7000);
+  }
+  sndGain(); setTimeout(sndGain, 400);
+  const best = rows[0].total, champs = rows.filter(r => r.total === best).map(r => esc(r.p.name)).join(' e ');
+  await ask({icon:'🏆', title:`${champs} venceu!`, html:`<div class="big">${money(best)}</div><div class="scroll"><table><tr><th>Jogador</th><th>Dinheiro</th><th>Casa</th><th>VIDA</th><th>Bônus</th><th>Dívida</th><th>Total</th></tr>${rows.map((r,i) =>
+    `<tr><td>${['🥇','🥈','🥉'][i] ?? `${i+1}º`} ${esc(r.p.name)}</td><td>${money(r.cash)}</td><td>${money(r.house)}</td><td>${money(r.life)}</td><td>${money(r.extra)}</td><td>${money(-r.debt)}</td><td><b>${money(r.total)}</b></td></tr>`).join('')}</table></div>`,
+    options:[{label:'Jogar de novo', value:1, cls:'primary'}]});
+  showSetup();
+}
+
+/* ---------- menu ---------- */
+let count = 2, names = Array(8).fill(''), genders = ['h','m','h','m','h','m','h','m'];
+function renderSetup() {
+  $('#count').innerHTML = [2,3,4,5,6,7,8].map(n => `<button class="${n===count?'on':''}" data-n="${n}">${n}</button>`).join('');
+  $('#names').innerHTML = [...Array(count)].map((_, i) => `<div class="row"><div class="dot" style="background:${COLORS[i]}"></div>
+    <input maxlength="14" placeholder="Jogador ${i+1}" value="${esc(names[i])}" data-i="${i}" aria-label="Nome do jogador ${i+1}">
+    <button data-g="${i}" title="Trocar o bonequinho" aria-label="Bonequinho">${genders[i]==='m'?'👩':'👨'}</button></div>`).join('');
+  $('#resume').classList.toggle('hidden', !load());
+}
+$('#count').onclick = e => { if (e.target.dataset.n) { count = +e.target.dataset.n; renderSetup(); } };
+$('#names').oninput = e => names[e.target.dataset.i] = e.target.value;
+$('#names').onclick = e => { const i = e.target.dataset.g; if (i !== undefined) { genders[i] = genders[i] === 'm' ? 'h' : 'm'; renderSetup(); } };
+function showSetup() { $('#game').classList.add('hidden'); $('#setup').classList.remove('hidden'); renderSetup(); }
+function openGame() {
+  $('#setup').classList.add('hidden'); $('#game').classList.remove('hidden');
+  overview = false; $('#zoom').textContent = '🔍 Ver tudo';
+  drawBoard(); renderLog(); render(); run();
+}
+$('#start').onclick = () => {
+  G = {turn:0, retiredCount:0, log:[], players: [...Array(count)].map((_, i) => ({
+    name: names[i].trim() || `Jogador ${i+1}`, color: COLORS[i], gender: genders[i], money: START_MONEY, at:'s0', branch:null,
+    job:null, degree:false, married:false, kids:[], house:null, houseIns:false, carIns:false, lifeIns:false, stock:0, loans:0, life:[], retired:0}))};
+  tone(660); openGame();
+};
+$('#resume').onclick = () => { G = load(); if (G) openGame(); };
+$('#spin').onclick = $('#wheelBox').onclick = doSpin;
+$('#bank').onclick = bank;
+$('#zoom').onclick = () => { overview = !overview; $('#zoom').textContent = overview ? '🚗 Seguir carro' : '🔍 Ver tudo'; camera(); };
+$('#mute').onclick = () => { muted = !muted; $('#mute').textContent = muted ? '🔇' : '🔊'; };
+$('#quit').onclick = async () => {
+  if (busy) return;
+  busy = true;
+  const out = await ask({icon:'☰', title:'Menu', html:'<p>A partida é salva no começo de cada vez.</p>', options:[{label:'Voltar ao jogo', value:false, cls:'primary'},{label:'Sair para o início', value:true}]});
+  if (out) location.reload(); else busy = false;
+};
+addEventListener('resize', () => G && !$('#game').classList.contains('hidden') && camera());
+buildWheel();
+// mantém a partida quando a página é atualizada com uma nova versão
+window.claude?.hot?.snapshot(() => $('#game').classList.contains('hidden') ? null : G);
+const boot = data => { if (data?.players) { G = data; openGame(); } else renderSetup(); };
+window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data);
+</script>
+</body>
+</html>
